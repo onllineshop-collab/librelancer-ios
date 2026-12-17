@@ -64,12 +64,7 @@ jobs:
         run: bash scripts/ios/build-ios-natives.sh
 
       - name: Build LibreLancer.app (unsigned, arm64, prebuilt shaders)
-        run: |
-          dotnet build src/lancer.ios/lancer.ios.csproj -c Release \
-            -p:EnableIOS=true \
-            -p:DisableShaders=True \
-            -p:EnableCodeSigning=false \
-            -nr:false
+        run: bash scripts/ios/build-ios.sh -p:EnableCodeSigning=false
 
       - name: Package .app and show bundle contents
         run: |
