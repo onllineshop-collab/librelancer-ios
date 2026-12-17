@@ -1,0 +1,114 @@
+﻿// MIT License - Copyright (c) Callum McGing
+// This file is subject to the terms and conditions defined in
+// LICENSE, which is part of this source code package
+
+using System;
+using System.Numerics;
+using LibreLancer.Fx;
+using LibreLancer.World;
+
+namespace LibreLancer.Render
+{
+	public class ParticleEffectRenderer : ObjectRenderer
+	{
+		public float SParam = 0f;
+		public bool Active = true;
+        public ParticleEffectInstance? Instance;
+        public bool Finished = false;
+        public int Index; // needed to fix fuses spawning multiple fx on top of each-other
+        public Hardpoint? Attachment;
+
+        private Matrix4x4 tr;
+        private Vector3 pos;
+        private float dist = float.MaxValue;
+        private const float CULL_DISTANCE = 20000;
+        private const float CULL = CULL_DISTANCE * CULL_DISTANCE;
+
+        private Vector3 cameraPos;
+
+        public bool DrawBounds;
+
+		public ParticleEffectRenderer(ParticleEffect? effect)
+		{
+            if (effect == null)
+            {
+                return;
+            }
+
+            Instance = new ParticleEffectInstance(effect);
+		}
+
+        public void Restart()
+        {
+            Instance?.Reset();
+        }
+
+        public override bool PrepareRender(ICamera camera, NebulaRenderer? nr, SystemRenderer sys, bool forceCull)
+        {
+            if (Instance == null)
+            {
+                return false;
+            }
+
+            cameraPos = camera.Position;
+            dist = Vector3.DistanceSquared(pos, camera.Position);
+            Instance.Resources = sys.ResourceManager;
+            if (Active && dist < Math.Pow(20000, 2) && !forceCull)
+            {
+                sys.AddObject(this);
+                Instance.Pool = sys.FxPool;
+                Instance.UpdateCull(camera);
+                return true;
+            }
+
+            Instance.Pool = null!;
+            return false;
+        }
+
+		public override void Update(double time, Transform3D transform)
+		{
+            if (Instance == null)
+            {
+                return;
+            }
+
+            if (Attachment != null) {
+                transform = Attachment.Transform * transform;
+            }
+			pos = transform.Position;
+            dist = Vector3.DistanceSquared(pos, cameraPos);
+
+            if (!Active || !(dist < CULL))
+            {
+                return;
+            }
+
+            tr = transform.Matrix();
+            Instance.Update(time, tr, SParam);
+            Instance.DrawIndex = Index;
+            if (Instance.IsFinished())
+            {
+                Finished = true;
+            }
+        }
+
+		public override void Draw(ICamera camera, CommandBuffer commands, SystemLighting lights, NebulaRenderer nr)
+		{
+            if (Instance == null)
+            {
+                return;
+            }
+
+            if(!Instance.Culled)
+            {
+                Instance.Draw(tr, SParam, DrawBounds);
+            }
+        }
+
+        // nice name in debugger window
+        public override string ToString()
+        {
+            return Instance == null ? "Null ParticleFx" : $"[{this.GetType().Name}] {Instance.Effect.Nickname}";
+        }
+    }
+}

@@ -1,0 +1,89 @@
+name: iOS build (arm64, iOS 12.2+)
+
+# Builds the unsigned LibreLancer.app for iOS devices on a macOS runner and uploads it as an artifact.
+# The iPad still needs to be signed with the user's Apple ID (e.g. Sideloadly / AltStore / Xcode)
+# before it can be installed on a non-jailbroken device.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode (prefer Xcode 26.x required by the .NET 10 iOS workload)
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$XC" ]; then
+            echo "Selecting $XC"
+            sudo xcode-select -s "$XC"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Init required submodules
+        run: |
+          git submodule update --init --recursive \
+            extern/bepuphysics2 \
+            extern/blurgtext \
+            extern/LiteNetLib \
+            extern/StringSquash \
+            extern/wattlescript \
+            extern/lancerdecode \
+            extern/thorncompiler
+
+      - name: Apply iOS patches to submodules
+        run: |
+          git -C extern/lancerdecode apply "$GITHUB_WORKSPACE/scripts/ios/patches/lancerdecode.patch"
+          git -C extern/thorncompiler apply "$GITHUB_WORKSPACE/scripts/ios/patches/thorncompiler.patch"
+          git -C extern/blurgtext apply "$GITHUB_WORKSPACE/scripts/ios/patches/blurgtext.patch"
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install iOS workload
+        run: dotnet workload install ios
+
+      - name: Build native static libraries (arm64, iOS 12.2)
+        run: bash scripts/ios/build-ios-natives.sh
+
+      - name: Build LibreLancer.app (unsigned, arm64, prebuilt shaders)
+        run: |
+          dotnet build src/lancer.ios/lancer.ios.csproj -c Release \
+            -p:EnableIOS=true \
+            -p:DisableShaders=True \
+            -p:EnableCodeSigning=false \
+            -nr:false
+
+      - name: Package .app and show bundle contents
+        run: |
+          APP="src/lancer.ios/bin/Release/net10.0-ios/ios-arm64/LibreLancer.app"
+          ls -la "$APP"
+          du -sh "$APP"
+          otool -L "$APP/LibreLancer" | head -n 40
+          ditto -c -k --sequesterRsrc --keepParent "$APP" LibreLancer-ios-arm64-unsigned.zip
+          ls -lh LibreLancer-ios-arm64-unsigned.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LibreLancer-ios-arm64
+          path: LibreLancer-ios-arm64-unsigned.zip
+          if-no-files-found: error
+          retention-days: 30

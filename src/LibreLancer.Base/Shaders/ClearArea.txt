@@ -1,0 +1,3 @@
+vertex FSTint.vert.hlsl
+fragment ClearArea.frag.hlsl
+feature CLEAR_DEPTH 1

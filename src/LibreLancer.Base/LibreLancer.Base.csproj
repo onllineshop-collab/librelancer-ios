@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ImportGroup>
+    <Import Project="../CommonVersion.props" />
+  </ImportGroup>
+  <PropertyGroup>
+    <!-- EnableIOS=true (set by src/lancer.ios) additionally builds the net10.0-ios target with the
+         UIKit/EAGL platform backend. Desktop builds keep the single net10.0 target. -->
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(EnableIOS)' == 'true'">net10.0;net10.0-ios</TargetFrameworks>
+    <Version>0.0.3</Version>
+    <Title>Librelancer Base Library</Title>
+    <Authors>Librelancer contributors</Authors>
+    <Copyright>Copyright (c) Callum McGing, Librelancer Contributors 2013-2026</Copyright>
+    <PackageProjectUrl>https://librelancer.net/</PackageProjectUrl>
+    <PackageLicenseUrl>https://github.com/Librelancer/Librelancer/blob/main/LICENSE</PackageLicenseUrl>
+    <RepositoryUrl>https://github.com/Librelancer/Librelancer</RepositoryUrl>
+    <RootNamespace>LibreLancer</RootNamespace>
+    <LangVersion>default</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <Import Project="..\Shader.targets"/>
+
+  <ItemGroup Condition="'$(TargetFramework)' != 'net10.0-ios'">
+    <Compile Remove="Platforms\iOS\**\*.cs" />
+  </ItemGroup>
+
+  <!-- Prebuilt shader bundles (shaders-prebuilt/base, compiled by LLShaderCompiler on a dev machine).
+       Used when DisableShaders=True, e.g. the GitHub Actions iOS build where the host shader
+       toolchain (DXC + SPIRV-Cross) is not built. -->
+  <ItemGroup Condition="'$(DisableShaders)' == 'True' And Exists('$(MSBuildThisFileDirectory)..\..\shaders-prebuilt\base')">
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\shaders-prebuilt\base\*.bin">
+      <LogicalName>%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Properties" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\extern\bepuphysics2\BepuUtilities\BepuUtilities.csproj" />
+    <ProjectReference Include="..\..\extern\blurgtext\dotnet\BlurgText\BlurgText.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Shader Include="Shaders\Shader2D.txt" />
+    <Shader Include="Shaders\FSTint.txt"/>
+    <Shader Include="Shaders\ClearArea.txt"/>
+    <Shader Include="Shaders\SMAAEdgeDetection.txt"/>
+    <Shader Include="Shaders\SMAABlendingWeightCalculation.txt"/>
+    <Shader Include="Shaders\SMAANeighborhoodBlending.txt"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.15" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Shaders\AreaTexDX10.dds" />
+    <EmbeddedResource Include="Shaders\SearchTex.dds" />
+  </ItemGroup>
+</Project>

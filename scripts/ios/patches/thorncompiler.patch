@@ -1,0 +1,18 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b00f9c0..06f7c86 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2,7 +2,12 @@ cmake_minimum_required (VERSION 3.8...3.10)
+ 
+ project ("thorncompiler") 
+ 
+-add_library (thorncompiler SHARED
++# SHARED on desktop, STATIC for iOS (scripts/ios/build-ios-natives.sh)
++if(NOT DEFINED THORNCOMPILER_LIB_TYPE)
++    set(THORNCOMPILER_LIB_TYPE SHARED)
++endif()
++
++add_library (thorncompiler ${THORNCOMPILER_LIB_TYPE}
+     "lua/src/luac/dump.c"
+     "lua/src/luac/opcode.c"
+     "lua/src/luac/stubs.c"

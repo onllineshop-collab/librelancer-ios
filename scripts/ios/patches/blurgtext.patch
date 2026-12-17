@@ -1,0 +1,130 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 60d0000..e7cba57 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -12,8 +12,12 @@ else()
+     set(BT_BUILD_FTHB_DEFAULT OFF)
+ endif()
+ option(BT_BUILD_FTHB "Build statically linked freetype+harfbuzz" ${BT_BUILD_FTHB_DEFAULT})
++# SHARED on desktop, STATIC for iOS (scripts/ios/build-ios-natives.sh)
++if(NOT DEFINED BT_LIB_TYPE)
++    set(BT_LIB_TYPE SHARED)
++endif()
+ 
+-add_library(blurgtext SHARED
++add_library(blurgtext ${BT_LIB_TYPE}
+     src/blurgtext.c
+     src/hashmap.c
+     src/glyphatlas.c
+diff --git a/dotnet/BlurgText/BlurgNative.cs b/dotnet/BlurgText/BlurgNative.cs
+index ed1ffb7..2037dc3 100644
+--- a/dotnet/BlurgText/BlurgNative.cs
++++ b/dotnet/BlurgText/BlurgNative.cs
+@@ -1,10 +1,17 @@
+-﻿using System;
++using System;
+ using System.Runtime.InteropServices;
+ 
+ namespace BlurgText
+ {
+     public static class BlurgNative
+     {
++#if __IOS__
++        // Static library linked into the main executable (see src/lancer.ios)
++        private const string LibName = "__Internal";
++#else
++        private const string LibName = "libblurgtext";
++#endif
++
+         [StructLayout(LayoutKind.Sequential)]
+         public struct blurg_texture_t
+         {
+@@ -64,57 +71,57 @@ namespace BlurgText
+         public delegate void blurg_texture_update(IntPtr texture, IntPtr buffer, int x, int y, int width,
+             int height);
+         
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern IntPtr blurg_create(IntPtr textureAllocate, IntPtr textureUpdate);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern int blurg_enable_system_fonts(IntPtr blurg);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern IntPtr blurg_font_add_file(IntPtr blurg, IntPtr filename);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern IntPtr blurg_font_add_memory(IntPtr blurg, IntPtr data, int len, int copy);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern IntPtr blurg_font_query(IntPtr blurg, IntPtr familyName, int weight, int italic);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern IntPtr blurg_font_get_family(IntPtr font);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern float blurg_font_get_line_height(IntPtr font, float size);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern int blurg_font_get_weight(IntPtr font);
+         
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern int blurg_font_get_italic(IntPtr font);
+         
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern void blurg_font_set_fallback(IntPtr font, IntPtr fallback);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern unsafe void blurg_build_string_utf16(IntPtr blurg, IntPtr font, float size, uint color,
+             IntPtr text, int textLen, blurg_result_t *result);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern unsafe void blurg_build_formatted(IntPtr formatted, IntPtr texts, int count,
+             int measureCursor, float maxWidth, blurg_result_t* result);
+         
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern unsafe void blurg_measure_string_utf16(IntPtr blurg, IntPtr font, float size, IntPtr text, int textLen, float *width, float *height);
+         
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern unsafe void blurg_measure_formatted(IntPtr blurg, IntPtr texts, int count, float maxWidth, float* width, float *height);
+         
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern void blurg_free_result(IntPtr result);
+ 
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern void blurg_destroy(IntPtr blurg);
+         
+-        [DllImport("libblurgtext", CallingConvention = CallingConvention.Cdecl)]
++        [DllImport(LibName, CallingConvention = CallingConvention.Cdecl)]
+         public static extern void blurg_graphemebreaks_utf16(IntPtr s,IntPtr len, IntPtr lang, IntPtr brks);
+     }
+ }
+diff --git a/dotnet/BlurgText/BlurgText.csproj b/dotnet/BlurgText/BlurgText.csproj
+index d6b3814..957c29f 100644
+--- a/dotnet/BlurgText/BlurgText.csproj
++++ b/dotnet/BlurgText/BlurgText.csproj
+@@ -1,7 +1,8 @@
+-﻿<Project Sdk="Microsoft.NET.Sdk">
++<Project Sdk="Microsoft.NET.Sdk">
+ 
+     <PropertyGroup>
+         <TargetFrameworks>net6.0;net8.0</TargetFrameworks>
++        <TargetFrameworks Condition="'$(EnableIOS)' == 'true'">net6.0;net8.0;net10.0-ios</TargetFrameworks>
+         <Nullable>enable</Nullable>
+         <Deterministic>true</Deterministic>
+         <DeterministicSourcePaths>true</DeterministicSourcePaths>

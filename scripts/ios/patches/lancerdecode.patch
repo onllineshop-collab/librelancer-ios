@@ -1,0 +1,18 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 065f93e..aa2e3fb 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -4,8 +4,12 @@ project (lancerdecode)
+ 
+ option(BUILD_LANCERDECODE_EXAMPLE "Build the lancerdecode example" FALSE)
+ option(LD_MINGW_BUNDLE_LIBGCC "Statically link libgcc on windows builds" ON)
++# SHARED on desktop, STATIC for iOS (scripts/ios/build-ios-natives.sh)
++if(NOT DEFINED LANCERDECODE_LIB_TYPE)
++  set(LANCERDECODE_LIB_TYPE SHARED)
++endif()
+ 
+-add_library(lancerdecode SHARED
++add_library(lancerdecode ${LANCERDECODE_LIB_TYPE}
+ 
+ src/autoload.c
+ src/logging.c

@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- iPad mini 2/3 runs iOS 12.5.7; .NET for iOS uses 12.2 as its minimum supported target -->
+    <SupportedOSPlatformVersion>12.2</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- Tells LibreLancer.* to also build their net10.0-ios target (UIKit/EAGL backend) -->
+    <EnableIOS>true</EnableIOS>
+
+    <AssemblyName>LibreLancer</AssemblyName>
+    <PackageId>LibreLancer.iOS</PackageId>
+    <RootNamespace>lancer.ios</RootNamespace>
+    <ApplicationId>net.librelancer.ios</ApplicationId>
+    <ApplicationTitle>Librelancer</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
+    <MtouchLink>SdkOnly</MtouchLink>
+    <MtouchUseLlvm>false</MtouchUseLlvm>
+    <MtouchFastDev>false</MtouchFastDev>
+    <Optimize>true</Optimize>
+    <CodesignKey Condition="'$(CodesignKey)' == ''">Apple Development</CodesignKey>
+    <CodesignEntitlements Condition="Exists('Entitlements.plist')">Entitlements.plist</CodesignEntitlements>
+    <NoWarn>$(NoWarn);CS8765;CS0108;CS0414;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LibreLancer.Base\LibreLancer.Base.csproj" />
+    <ProjectReference Include="..\LibreLancer\LibreLancer.csproj" />
+  </ItemGroup>
+
+  <!-- System frameworks and libraries needed by the native code (EAGL/GLES + OpenAL + libc++ for blurgtext) -->
+  <ItemGroup>
+    <NativeFramework Include="OpenGLES" />
+    <NativeFramework Include="OpenAL" />
+    <NativeSystemLibrary Include="c++" />
+  </ItemGroup>
+
+  <!--
+    Native static libraries built by scripts/ios/build-ios-natives.sh on macOS.
+    Each one is linked into the executable (ForceLoad) and the managed wrappers P/Invoke
+    "__Internal" when __IOS__ is defined.
+  -->
+  <ItemGroup Condition="Exists('native\ios\lib')">
+    <NativeReference Include="native\ios\lib\liblancerdecode.a">
+      <Kind>Static</Kind>
+      <ForceLoad>true</ForceLoad>
+    </NativeReference>
+    <NativeReference Include="native\ios\lib\libthorncompiler.a">
+      <Kind>Static</Kind>
+      <ForceLoad>true</ForceLoad>
+    </NativeReference>
+    <NativeReference Include="native\ios\lib\libblurgtext.a">
+      <Kind>Static</Kind>
+      <ForceLoad>true</ForceLoad>
+    </NativeReference>
+  </ItemGroup>
+
+  <Target Name="WarnMissingNativeLibs" BeforeTargets="Build" Condition="!Exists('native\ios\lib\libblurgtext.a')">
+    <Warning Text="native/ios/lib/*.a not found: run scripts/ios/build-ios-natives.sh on macOS first, otherwise blurgtext/lancerdecode/thorncompiler P/Invokes will fail at runtime." />
+  </Target>
+</Project>

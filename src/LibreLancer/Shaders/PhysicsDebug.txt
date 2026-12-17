@@ -1,0 +1,3 @@
+vertex PhysicsDebug.vert.hlsl
+fragment Color.frag.hlsl
+feature VERTEX_COLOR 1
