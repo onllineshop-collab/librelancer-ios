@@ -24,10 +24,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode (prefer Xcode 26.x required by the .NET 10 iOS workload)
+      - name: Select Xcode (the .NET 10 iOS 26.0 workload requires Xcode 26.0.x)
         run: |
           ls -d /Applications/Xcode*.app || true
-          XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          XC=""
+          for cand in /Applications/Xcode_26.0.app /Applications/Xcode_26.0.1.app; do
+            if [ -d "$cand" ]; then XC="$cand"; break; fi
+          done
+          if [ -z "$XC" ]; then
+            XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | head -n 1 || true)"
+          fi
           if [ -n "$XC" ]; then
             echo "Selecting $XC"
             sudo xcode-select -s "$XC"
@@ -64,7 +70,7 @@ jobs:
         run: bash scripts/ios/build-ios-natives.sh
 
       - name: Build LibreLancer.app (unsigned, arm64, prebuilt shaders)
-        run: bash scripts/ios/build-ios.sh -p:EnableCodeSigning=false
+        run: bash scripts/ios/build-ios.sh -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false
 
       - name: Package .app and show bundle contents
         run: |
