@@ -82,7 +82,7 @@ jobs:
 
       - name: Package unsigned IPA (Payload/LibreLancer.app)
         run: |
-          APP="src/lancer.ios/bin/Release/net10.0-ios/ios-arm64/LibreLancer.app"
+          APP="src/lancer.ios/bin/Release/net10.0-ios/ios-arm64/LibreLancer.iOS.app"
           ls -la "$APP" | head -n 30
           du -sh "$APP"
           otool -L "$APP/LibreLancer" | head -n 40

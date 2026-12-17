@@ -52,7 +52,7 @@ fi
 echo "==> Building LibreLancer.app"
 dotnet build src/lancer.ios/lancer.ios.csproj -c Release -p:EnableIOS=true "${SHADER_ARGS[@]}" -nr:false "$@"
 
-APP="src/lancer.ios/bin/Release/net10.0-ios/ios-arm64/LibreLancer.app"
+APP="src/lancer.ios/bin/Release/net10.0-ios/ios-arm64/LibreLancer.iOS.app"
 if [[ ! -d "$APP" ]]; then
   echo "error: $APP was not produced" >&2
   exit 1
