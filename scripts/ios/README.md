@@ -14,7 +14,13 @@ contributions).
 | ETC2 support | `src/LibreLancer.Base/Graphics/ETC2.cs`, `ImageLib/DDS.cs`, `tools/repack_textures.py` |
 | Native helpers | `scripts/ios/build-ios-natives.sh` (lancerdecode, thorncompiler, blurgtext -> static `.a`) |
 
-## Build on macOS
+## Build on macOS / GitHub Actions
+
+The build also runs in GitHub Actions (`.github/workflows/ios-build.yml`, macOS runner): it applies
+`scripts/ios/patches/*.patch` to the three submodules, builds the native `.a` libraries, compiles
+`LibreLancer.app` with the prebuilt shaders from `shaders-prebuilt/` (`-p:DisableShaders=True`) and
+uploads an unsigned `.ipa` (`Payload/LibreLancer.app`) as the `LibreLancer-ios-arm64-ipa` artifact.
+On a local Mac:
 
 ```bash
 # prerequisites: Xcode + command line tools, .NET 10 SDK, `dotnet workload install ios`, CMake 3.21+
@@ -23,9 +29,11 @@ bash scripts/ios/build-ios.sh                  # builds src/lancer.ios/bin/Relea
 DEVICE_UDID=<udid> bash scripts/ios/build-ios.sh   # also installs and launches on a connected iPad
 ```
 
-`build-ios.sh` passes `-p:EnableIOS=true` to `dotnet build`. That global property makes
-`LibreLancer.Base`, `LibreLancer.Media`, `LibreLancer.Thorn`, `LibreLancer` and `BlurgText`
-also target `net10.0-ios`; desktop builds are unaffected when the property is not set.
+`build-ios.sh` passes `-p:EnableIOS=true` to `dotnet build` (and `-p:DisableShaders=True` when
+`shaders-prebuilt/` is present). That global property makes `LibreLancer.Base`, `LibreLancer.Media`,
+`LibreLancer.Thorn`, `LibreLancer` and `BlurgText` also target `net10.0-ios`; desktop builds are
+unaffected when the property is not set. Set `USE_HOST_SHADERS=1` to recompile the shaders from HLSL
+instead of using `shaders-prebuilt/` (needs DXC + SPIRV-Cross, which BuildLL builds for the host).
 
 ## Putting the game on the iPad
 
