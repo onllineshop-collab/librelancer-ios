@@ -40,6 +40,19 @@
     <NativeFramework Include="CoreGraphics" />
     <NativeFramework Include="CoreFoundation" />
     <NativeSystemLibrary Include="c++" />
+    <!-- Raw linker arguments; @(LinkerArgument) is added to the native link for the Mono AOT runtime too
+         (the NativeFramework/NativeSystemLibrary items above are only consumed by the NativeAOT path). -->
+    <LinkerArgument Include="-framework" />
+    <LinkerArgument Include="OpenGLES" />
+    <LinkerArgument Include="-framework" />
+    <LinkerArgument Include="OpenAL" />
+    <LinkerArgument Include="-framework" />
+    <LinkerArgument Include="CoreText" />
+    <LinkerArgument Include="-framework" />
+    <LinkerArgument Include="CoreGraphics" />
+    <LinkerArgument Include="-framework" />
+    <LinkerArgument Include="CoreFoundation" />
+    <LinkerArgument Include="-lc++" />
   </ItemGroup>
 
   <!--
