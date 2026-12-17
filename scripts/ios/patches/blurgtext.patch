@@ -16,6 +16,26 @@ index 60d0000..e7cba57 100644
      src/blurgtext.c
      src/hashmap.c
      src/glyphatlas.c
+diff --git a/deps/ft-hb-bundle/CMakeLists.txt b/deps/ft-hb-bundle/CMakeLists.txt
+index edfbf28..0d917dd 100644
+--- a/deps/ft-hb-bundle/CMakeLists.txt
++++ b/deps/ft-hb-bundle/CMakeLists.txt
+@@ -50,6 +50,7 @@ endif()
+         -DFT_DISABLE_BZIP2=True
+         -DFT_DISABLE_ZLIB=True
+         -DFT_DISABLE_BROTLI=True
++        -DFT_DISABLE_HVF=True
+         -DFT_ENABLE_ERROR_STRINGS=ON
+         -DDISABLE_FORCE_DEBUG_POSTFIX=ON
+         -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+@@ -103,6 +104,7 @@ endif()
+         -DFT_DISABLE_BZIP2=True
+         -DFT_DISABLE_ZLIB=True
+         -DFT_DISABLE_BROTLI=True
++        -DFT_DISABLE_HVF=True
+         -DFT_ENABLE_ERROR_STRINGS=ON
+         -DDISABLE_FORCE_DEBUG_POSTFIX=ON
+         -DCMAKE_POSITION_INDEPENDENT_CODE=ON
 diff --git a/dotnet/BlurgText/BlurgNative.cs b/dotnet/BlurgText/BlurgNative.cs
 index ed1ffb7..2037dc3 100644
 --- a/dotnet/BlurgText/BlurgNative.cs
