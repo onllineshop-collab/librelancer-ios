@@ -16,3 +16,711 @@ index 065f93e..aa2e3fb 100644
  
  src/autoload.c
  src/logging.c
+diff --git a/src/hashmap.c b/src/hashmap.c
+index b16d830..7f0d35e 100644
+--- a/src/hashmap.c
++++ b/src/hashmap.c
+@@ -20,10 +20,10 @@ static void *(*__malloc)(size_t) = NULL;
+ static void *(*__realloc)(void *, size_t) = NULL;
+ static void (*__free)(void *) = NULL;
+ 
+-// hashmap_set_allocator allows for configuring a custom allocator for
++// ld_hashmap_set_allocator allows for configuring a custom allocator for
+ // all hashmap library operations. This function, if needed, should be called
+-// only once at startup and a prior to calling hashmap_new().
+-void hashmap_set_allocator(void *(*malloc)(size_t), void (*free)(void*)) {
++// only once at startup and a prior to calling ld_hashmap_new().
++void ld_hashmap_set_allocator(void *(*malloc)(size_t), void (*free)(void*)) {
+     __malloc = malloc;
+     __free = free;
+ }
+@@ -60,7 +60,7 @@ struct hashmap {
+     void *edata;
+ };
+ 
+-void hashmap_set_grow_by_power(struct hashmap *map, size_t power) {
++void ld_hashmap_set_grow_by_power(struct hashmap *map, size_t power) {
+     map->growpower = power < 1 ? 1 : power > 16 ? 16 : power;
+ }
+ 
+@@ -72,7 +72,7 @@ static double clamp_load_factor(double factor, double default_factor) {
+     factor;
+ }
+ 
+-void hashmap_set_load_factor(struct hashmap *map, double factor) {
++void ld_hashmap_set_load_factor(struct hashmap *map, double factor) {
+     factor = clamp_load_factor(factor, map->loadfactor / 100.0);
+     map->loadfactor = factor * 100;
+     map->growat = map->nbuckets * (map->loadfactor / 100.0);
+@@ -99,9 +99,9 @@ static uint64_t get_hash(struct hashmap *map, const void *key) {
+ }
+ 
+ 
+-// hashmap_new_with_allocator returns a new hash map using a custom allocator.
+-// See hashmap_new for more information information
+-struct hashmap *hashmap_new_with_allocator(void *(*_malloc)(size_t),
++// ld_hashmap_new_with_allocator returns a new hash map using a custom allocator.
++// See ld_hashmap_new for more information information
++struct hashmap *ld_hashmap_new_with_allocator(void *(*_malloc)(size_t),
+                                            void *(*_realloc)(void*, size_t), void (*_free)(void*),
+                                            size_t elsize, size_t cap, uint64_t seed0, uint64_t seed1,
+                                            uint64_t (*hash)(const void *item, uint64_t seed0, uint64_t seed1),
+@@ -161,7 +161,7 @@ struct hashmap *hashmap_new_with_allocator(void *(*_malloc)(size_t),
+     return map;
+ }
+ 
+-// hashmap_new returns a new hash map.
++// ld_hashmap_new returns a new hash map.
+ // Param `elsize` is the size of each element in the tree. Every element that
+ // is inserted, deleted, or retrieved will be this size.
+ // Param `cap` is the default lower capacity of the hashmap. Setting this to
+@@ -172,20 +172,20 @@ struct hashmap *hashmap_new_with_allocator(void *(*_malloc)(size_t),
+ // Param `hash` is a function that generates a hash value for an item. It's
+ // important that you provide a good hash function, otherwise it will perform
+ // poorly or be vulnerable to Denial-of-service attacks. This implementation
+-// comes with two helper functions `hashmap_sip()` and `hashmap_murmur()`.
++// comes with two helper functions `ld_hashmap_sip()` and `ld_hashmap_murmur()`.
+ // Param `compare` is a function that compares items in the tree. See the
+ // qsort stdlib function for an example of how this function works.
+-// The hashmap must be freed with hashmap_free().
++// The hashmap must be freed with ld_hashmap_free().
+ // Param `elfree` is a function that frees a specific item. This should be NULL
+ // unless you're storing some kind of reference data in the hash.
+-struct hashmap *hashmap_new(size_t elsize, size_t cap, uint64_t seed0,
++struct hashmap *ld_hashmap_new(size_t elsize, size_t cap, uint64_t seed0,
+                             uint64_t seed1,
+                             uint64_t (*hash)(const void *item, uint64_t seed0, uint64_t seed1),
+                             int (*compare)(const void *a, const void *b, void *udata),
+                             void (*elfree)(void *item),
+                             void *udata)
+ {
+-    return hashmap_new_with_allocator(NULL, NULL, NULL, elsize, cap, seed0,
++    return ld_hashmap_new_with_allocator(NULL, NULL, NULL, elsize, cap, seed0,
+                                       seed1, hash, compare, elfree, udata);
+ }
+ 
+@@ -198,13 +198,13 @@ static void free_elements(struct hashmap *map) {
+     }
+ }
+ 
+-// hashmap_clear quickly clears the map.
+-// Every item is called with the element-freeing function given in hashmap_new,
++// ld_hashmap_clear quickly clears the map.
++// Every item is called with the element-freeing function given in ld_hashmap_new,
+ // if present, to free any data referenced in the elements of the hashmap.
+ // When the update_cap is provided, the map's capacity will be updated to match
+ // the currently number of allocated buckets. This is an optimization to ensure
+ // that this operation does not perform any allocations.
+-void hashmap_clear(struct hashmap *map, bool update_cap) {
++void ld_hashmap_clear(struct hashmap *map, bool update_cap) {
+     map->count = 0;
+     free_elements(map);
+     if (update_cap) {
+@@ -224,7 +224,7 @@ void hashmap_clear(struct hashmap *map, bool update_cap) {
+ }
+ 
+ static bool resize0(struct hashmap *map, size_t new_cap) {
+-    struct hashmap *map2 = hashmap_new_with_allocator(map->malloc, map->realloc,
++    struct hashmap *map2 = ld_hashmap_new_with_allocator(map->malloc, map->realloc,
+                                                       map->free, map->elsize, new_cap, map->seed0, map->seed1, map->hash,
+                                                       map->compare, map->elfree, map->udata);
+     if (!map2) return false;
+@@ -264,10 +264,10 @@ static bool resize(struct hashmap *map, size_t new_cap) {
+     return resize0(map, new_cap);
+ }
+ 
+-// hashmap_set_with_hash works like hashmap_set but you provide your
+-// own hash. The 'hash' callback provided to the hashmap_new function
++// ld_hashmap_set_with_hash works like ld_hashmap_set but you provide your
++// own hash. The 'hash' callback provided to the ld_hashmap_new function
+ // will not be called
+-const void *hashmap_set_with_hash(struct hashmap *map, const void *item,
++const void *ld_hashmap_set_with_hash(struct hashmap *map, const void *item,
+                                   uint64_t hash)
+ {
+     hash = clip_hash(hash);
+@@ -313,18 +313,18 @@ const void *hashmap_set_with_hash(struct hashmap *map, const void *item,
+     }
+ }
+ 
+-// hashmap_set inserts or replaces an item in the hash map. If an item is
++// ld_hashmap_set inserts or replaces an item in the hash map. If an item is
+ // replaced then it is returned otherwise NULL is returned. This operation
+ // may allocate memory. If the system is unable to allocate additional
+-// memory then NULL is returned and hashmap_oom() returns true.
+-const void *hashmap_set(struct hashmap *map, const void *item) {
+-    return hashmap_set_with_hash(map, item, get_hash(map, item));
++// memory then NULL is returned and ld_hashmap_oom() returns true.
++const void *ld_hashmap_set(struct hashmap *map, const void *item) {
++    return ld_hashmap_set_with_hash(map, item, get_hash(map, item));
+ }
+ 
+-// hashmap_get_with_hash works like hashmap_get but you provide your
+-// own hash. The 'hash' callback provided to the hashmap_new function
++// ld_hashmap_get_with_hash works like ld_hashmap_get but you provide your
++// own hash. The 'hash' callback provided to the ld_hashmap_new function
+ // will not be called
+-const void *hashmap_get_with_hash(struct hashmap *map, const void *key,
++const void *ld_hashmap_get_with_hash(struct hashmap *map, const void *key,
+                                   uint64_t hash)
+ {
+     hash = clip_hash(hash);
+@@ -342,16 +342,16 @@ const void *hashmap_get_with_hash(struct hashmap *map, const void *key,
+     }
+ }
+ 
+-// hashmap_get returns the item based on the provided key. If the item is not
++// ld_hashmap_get returns the item based on the provided key. If the item is not
+ // found then NULL is returned.
+-const void *hashmap_get(struct hashmap *map, const void *key) {
+-    return hashmap_get_with_hash(map, key, get_hash(map, key));
++const void *ld_hashmap_get(struct hashmap *map, const void *key) {
++    return ld_hashmap_get_with_hash(map, key, get_hash(map, key));
+ }
+ 
+-// hashmap_probe returns the item in the bucket at position or NULL if an item
++// ld_hashmap_probe returns the item in the bucket at position or NULL if an item
+ // is not set for that bucket. The position is 'moduloed' by the number of
+ // buckets in the hashmap.
+-const void *hashmap_probe(struct hashmap *map, uint64_t position) {
++const void *ld_hashmap_probe(struct hashmap *map, uint64_t position) {
+     size_t i = position & map->mask;
+     struct bucket *bucket = bucket_at(map, i);
+     if (!bucket->dib) {
+@@ -360,10 +360,10 @@ const void *hashmap_probe(struct hashmap *map, uint64_t position) {
+     return bucket_item(bucket);
+ }
+ 
+-// hashmap_delete_with_hash works like hashmap_delete but you provide your
+-// own hash. The 'hash' callback provided to the hashmap_new function
++// ld_hashmap_delete_with_hash works like ld_hashmap_delete but you provide your
++// own hash. The 'hash' callback provided to the ld_hashmap_new function
+ // will not be called
+-const void *hashmap_delete_with_hash(struct hashmap *map, const void *key,
++const void *ld_hashmap_delete_with_hash(struct hashmap *map, const void *key,
+                                      uint64_t hash)
+ {
+     hash = clip_hash(hash);
+@@ -404,37 +404,37 @@ const void *hashmap_delete_with_hash(struct hashmap *map, const void *key,
+     }
+ }
+ 
+-// hashmap_delete removes an item from the hash map and returns it. If the
++// ld_hashmap_delete removes an item from the hash map and returns it. If the
+ // item is not found then NULL is returned.
+-const void *hashmap_delete(struct hashmap *map, const void *key) {
+-    return hashmap_delete_with_hash(map, key, get_hash(map, key));
++const void *ld_hashmap_delete(struct hashmap *map, const void *key) {
++    return ld_hashmap_delete_with_hash(map, key, get_hash(map, key));
+ }
+ 
+-// hashmap_count returns the number of items in the hash map.
+-size_t hashmap_count(struct hashmap *map) {
++// ld_hashmap_count returns the number of items in the hash map.
++size_t ld_hashmap_count(struct hashmap *map) {
+     return map->count;
+ }
+ 
+-// hashmap_free frees the hash map
+-// Every item is called with the element-freeing function given in hashmap_new,
++// ld_hashmap_free frees the hash map
++// Every item is called with the element-freeing function given in ld_hashmap_new,
+ // if present, to free any data referenced in the elements of the hashmap.
+-void hashmap_free(struct hashmap *map) {
++void ld_hashmap_free(struct hashmap *map) {
+     if (!map) return;
+     free_elements(map);
+     map->free(map->buckets);
+     map->free(map);
+ }
+ 
+-// hashmap_oom returns true if the last hashmap_set() call failed due to the
++// ld_hashmap_oom returns true if the last ld_hashmap_set() call failed due to the
+ // system being out of memory.
+-bool hashmap_oom(struct hashmap *map) {
++bool ld_hashmap_oom(struct hashmap *map) {
+     return map->oom;
+ }
+ 
+-// hashmap_scan iterates over all items in the hash map
++// ld_hashmap_scan iterates over all items in the hash map
+ // Param `iter` can return false to stop iteration early.
+ // Returns false if the iteration has been stopped early.
+-bool hashmap_scan(struct hashmap *map,
++bool ld_hashmap_scan(struct hashmap *map,
+                   bool (*iter)(const void *item, void *udata), void *udata)
+ {
+     for (size_t i = 0; i < map->nbuckets; i++) {
+@@ -446,9 +446,9 @@ bool hashmap_scan(struct hashmap *map,
+     return true;
+ }
+ 
+-// hashmap_iter iterates one key at a time yielding a reference to an
++// ld_hashmap_iter iterates one key at a time yielding a reference to an
+ // entry at each iteration. Useful to write simple loops and avoid writing
+-// dedicated callbacks and udata structures, as in hashmap_scan.
++// dedicated callbacks and udata structures, as in ld_hashmap_scan.
+ //
+ // map is a hash map handle. i is a pointer to a size_t cursor that
+ // should be initialized to 0 at the beginning of the loop. item is a void
+@@ -456,7 +456,7 @@ bool hashmap_scan(struct hashmap *map,
+ // is NOT a copy of the item stored in the hash map and can be directly
+ // modified.
+ //
+-// Note that if hashmap_delete() is called on the hashmap being iterated,
++// Note that if ld_hashmap_delete() is called on the hashmap being iterated,
+ // the buckets are rearranged and the iterator must be reset to 0, otherwise
+ // unexpected results may be returned after deletion.
+ //
+@@ -464,7 +464,7 @@ bool hashmap_scan(struct hashmap *map,
+ //
+ // The function returns true if an item was retrieved; false if the end of the
+ // iteration has been reached.
+-bool hashmap_iter(struct hashmap *map, size_t *i, void **item) {
++bool ld_hashmap_iter(struct hashmap *map, size_t *i, void **item) {
+     struct bucket *bucket;
+     do {
+         if (*i >= map->nbuckets) return false;
+@@ -755,22 +755,22 @@ static uint64_t xxh3(const void* data, size_t len, uint64_t seed) {
+     return h64;
+ }
+ 
+-// hashmap_sip returns a hash value for `data` using SipHash-2-4.
+-uint64_t hashmap_sip(const void *data, size_t len, uint64_t seed0,
++// ld_hashmap_sip returns a hash value for `data` using SipHash-2-4.
++uint64_t ld_hashmap_sip(const void *data, size_t len, uint64_t seed0,
+                      uint64_t seed1)
+ {
+     return SIP64((uint8_t*)data, len, seed0, seed1);
+ }
+ 
+-// hashmap_murmur returns a hash value for `data` using Murmur3_86_128.
+-uint64_t hashmap_murmur(const void *data, size_t len, uint64_t seed0,
++// ld_hashmap_murmur returns a hash value for `data` using Murmur3_86_128.
++uint64_t ld_hashmap_murmur(const void *data, size_t len, uint64_t seed0,
+                         uint64_t seed1)
+ {
+     (void)seed1;
+     return MM86128(data, len, seed0);
+ }
+ 
+-uint64_t hashmap_xxhash3(const void *data, size_t len, uint64_t seed0,
++uint64_t ld_hashmap_xxhash3(const void *data, size_t len, uint64_t seed0,
+                          uint64_t seed1)
+ {
+     (void)seed1;
+@@ -864,15 +864,15 @@ static int compare_strs(const void *a, const void *b, void *udata) {
+ }
+ 
+ static uint64_t hash_int(const void *item, uint64_t seed0, uint64_t seed1) {
+-    return hashmap_xxhash3(item, sizeof(int), seed0, seed1);
+-    // return hashmap_sip(item, sizeof(int), seed0, seed1);
+-    // return hashmap_murmur(item, sizeof(int), seed0, seed1);
++    return ld_hashmap_xxhash3(item, sizeof(int), seed0, seed1);
++    // return ld_hashmap_sip(item, sizeof(int), seed0, seed1);
++    // return ld_hashmap_murmur(item, sizeof(int), seed0, seed1);
+ }
+ 
+ static uint64_t hash_str(const void *item, uint64_t seed0, uint64_t seed1) {
+-    return hashmap_xxhash3(*(char**)item, strlen(*(char**)item), seed0, seed1);
+-    // return hashmap_sip(*(char**)item, strlen(*(char**)item), seed0, seed1);
+-    // return hashmap_murmur(*(char**)item, strlen(*(char**)item), seed0, seed1);
++    return ld_hashmap_xxhash3(*(char**)item, strlen(*(char**)item), seed0, seed1);
++    // return ld_hashmap_sip(*(char**)item, strlen(*(char**)item), seed0, seed1);
++    // return ld_hashmap_murmur(*(char**)item, strlen(*(char**)item), seed0, seed1);
+ }
+ 
+ static void free_str(void *item) {
+@@ -888,9 +888,9 @@ static void all(void) {
+     rand_alloc_fail = true;
+ 
+     // test sip and murmur hashes
+-    assert(hashmap_sip("hello", 5, 1, 2) == 2957200328589801622);
+-    assert(hashmap_murmur("hello", 5, 1, 2) == 1682575153221130884);
+-    assert(hashmap_xxhash3("hello", 5, 1, 2) == 2584346877953614258);
++    assert(ld_hashmap_sip("hello", 5, 1, 2) == 2957200328589801622);
++    assert(ld_hashmap_murmur("hello", 5, 1, 2) == 1682575153221130884);
++    assert(ld_hashmap_xxhash3("hello", 5, 1, 2) == 2584346877953614258);
+ 
+     int *vals;
+     while (!(vals = xmalloc(N * sizeof(int)))) {}
+@@ -900,60 +900,60 @@ static void all(void) {
+ 
+     struct hashmap *map;
+ 
+-    while (!(map = hashmap_new(sizeof(int), 0, seed, seed,
++    while (!(map = ld_hashmap_new(sizeof(int), 0, seed, seed,
+         hash_int, compare_ints_udata, NULL, NULL))) {}
+         shuffle(vals, N, sizeof(int));
+     for (int i = 0; i < N; i++) {
+         // // printf("== %d ==\n", vals[i]);
+         assert(map->count == (size_t)i);
+-        assert(map->count == hashmap_count(map));
++        assert(map->count == ld_hashmap_count(map));
+         assert(map->count == deepcount(map));
+         const int *v;
+-        assert(!hashmap_get(map, &vals[i]));
+-        assert(!hashmap_delete(map, &vals[i]));
++        assert(!ld_hashmap_get(map, &vals[i]));
++        assert(!ld_hashmap_delete(map, &vals[i]));
+         while (true) {
+-            assert(!hashmap_set(map, &vals[i]));
+-            if (!hashmap_oom(map)) {
++            assert(!ld_hashmap_set(map, &vals[i]));
++            if (!ld_hashmap_oom(map)) {
+                 break;
+             }
+         }
+ 
+         for (int j = 0; j < i; j++) {
+-            v = hashmap_get(map, &vals[j]);
++            v = ld_hashmap_get(map, &vals[j]);
+             assert(v && *v == vals[j]);
+         }
+         while (true) {
+-            v = hashmap_set(map, &vals[i]);
++            v = ld_hashmap_set(map, &vals[i]);
+             if (!v) {
+-                assert(hashmap_oom(map));
++                assert(ld_hashmap_oom(map));
+                 continue;
+             } else {
+-                assert(!hashmap_oom(map));
++                assert(!ld_hashmap_oom(map));
+                 assert(v && *v == vals[i]);
+                 break;
+             }
+         }
+-        v = hashmap_get(map, &vals[i]);
++        v = ld_hashmap_get(map, &vals[i]);
+         assert(v && *v == vals[i]);
+-        v = hashmap_delete(map, &vals[i]);
++        v = ld_hashmap_delete(map, &vals[i]);
+         assert(v && *v == vals[i]);
+-        assert(!hashmap_get(map, &vals[i]));
+-        assert(!hashmap_delete(map, &vals[i]));
+-        assert(!hashmap_set(map, &vals[i]));
++        assert(!ld_hashmap_get(map, &vals[i]));
++        assert(!ld_hashmap_delete(map, &vals[i]));
++        assert(!ld_hashmap_set(map, &vals[i]));
+         assert(map->count == (size_t)(i+1));
+-        assert(map->count == hashmap_count(map));
++        assert(map->count == ld_hashmap_count(map));
+         assert(map->count == deepcount(map));
+     }
+ 
+     int *vals2;
+     while (!(vals2 = xmalloc(N * sizeof(int)))) {}
+     memset(vals2, 0, N * sizeof(int));
+-    assert(hashmap_scan(map, iter_ints, &vals2));
++    assert(ld_hashmap_scan(map, iter_ints, &vals2));
+ 
+-    // Test hashmap_iter. This does the same as hashmap_scan above.
++    // Test ld_hashmap_iter. This does the same as ld_hashmap_scan above.
+     size_t iter = 0;
+     void *iter_val;
+-    while (hashmap_iter (map, &iter, &iter_val)) {
++    while (ld_hashmap_iter (map, &iter, &iter_val)) {
+         assert (iter_ints(iter_val, &vals2));
+     }
+     for (int i = 0; i < N; i++) {
+@@ -964,22 +964,22 @@ static void all(void) {
+     shuffle(vals, N, sizeof(int));
+     for (int i = 0; i < N; i++) {
+         const int *v;
+-        v = hashmap_delete(map, &vals[i]);
++        v = ld_hashmap_delete(map, &vals[i]);
+         assert(v && *v == vals[i]);
+-        assert(!hashmap_get(map, &vals[i]));
++        assert(!ld_hashmap_get(map, &vals[i]));
+         assert(map->count == (size_t)(N-i-1));
+-        assert(map->count == hashmap_count(map));
++        assert(map->count == ld_hashmap_count(map));
+         assert(map->count == deepcount(map));
+         for (int j = N-1; j > i; j--) {
+-            v = hashmap_get(map, &vals[j]);
++            v = ld_hashmap_get(map, &vals[j]);
+             assert(v && *v == vals[j]);
+         }
+     }
+ 
+     for (int i = 0; i < N; i++) {
+         while (true) {
+-            assert(!hashmap_set(map, &vals[i]));
+-            if (!hashmap_oom(map)) {
++            assert(!ld_hashmap_set(map, &vals[i]));
++            if (!ld_hashmap_oom(map)) {
+                 break;
+             }
+         }
+@@ -987,50 +987,50 @@ static void all(void) {
+ 
+     assert(map->count != 0);
+     size_t prev_cap = map->cap;
+-    hashmap_clear(map, true);
++    ld_hashmap_clear(map, true);
+     assert(prev_cap < map->cap);
+     assert(map->count == 0);
+ 
+ 
+     for (int i = 0; i < N; i++) {
+         while (true) {
+-            assert(!hashmap_set(map, &vals[i]));
+-            if (!hashmap_oom(map)) {
++            assert(!ld_hashmap_set(map, &vals[i]));
++            if (!ld_hashmap_oom(map)) {
+                 break;
+             }
+         }
+     }
+ 
+     prev_cap = map->cap;
+-    hashmap_clear(map, false);
++    ld_hashmap_clear(map, false);
+     assert(prev_cap == map->cap);
+ 
+-    hashmap_free(map);
++    ld_hashmap_free(map);
+ 
+     xfree(vals);
+ 
+ 
+-    while (!(map = hashmap_new(sizeof(char*), 0, seed, seed,
++    while (!(map = ld_hashmap_new(sizeof(char*), 0, seed, seed,
+         hash_str, compare_strs, free_str, NULL)));
+ 
+     for (int i = 0; i < N; i++) {
+         char *str;
+         while (!(str = xmalloc(16)));
+         snprintf(str, 16, "s%i", i);
+-        while(!hashmap_set(map, &str));
++        while(!ld_hashmap_set(map, &str));
+     }
+ 
+-    hashmap_clear(map, false);
+-    assert(hashmap_count(map) == 0);
++    ld_hashmap_clear(map, false);
++    assert(ld_hashmap_count(map) == 0);
+ 
+     for (int i = 0; i < N; i++) {
+         char *str;
+         while (!(str = xmalloc(16)));
+         snprintf(str, 16, "s%i", i);
+-        while(!hashmap_set(map, &str));
++        while(!ld_hashmap_set(map, &str));
+     }
+ 
+-    hashmap_free(map);
++    ld_hashmap_free(map);
+ 
+     if (total_allocs != 0) {
+         fprintf(stderr, "total_allocs: expected 0, got %lu\n", total_allocs);
+@@ -1088,42 +1088,42 @@ static void benchmarks(void) {
+     struct hashmap *map;
+     shuffle(vals, N, sizeof(int));
+ 
+-    map = hashmap_new(sizeof(int), 0, seed, seed, hash_int, compare_ints_udata,
++    map = ld_hashmap_new(sizeof(int), 0, seed, seed, hash_int, compare_ints_udata,
+                       NULL, NULL);
+     bench("set", N, {
+-        const int *v = hashmap_set(map, &vals[i]);
++        const int *v = ld_hashmap_set(map, &vals[i]);
+         assert(!v);
+     })
+     shuffle(vals, N, sizeof(int));
+     bench("get", N, {
+-        const int *v = hashmap_get(map, &vals[i]);
++        const int *v = ld_hashmap_get(map, &vals[i]);
+         assert(v && *v == vals[i]);
+     })
+     shuffle(vals, N, sizeof(int));
+     bench("delete", N, {
+-        const int *v = hashmap_delete(map, &vals[i]);
++        const int *v = ld_hashmap_delete(map, &vals[i]);
+         assert(v && *v == vals[i]);
+     })
+-    hashmap_free(map);
++    ld_hashmap_free(map);
+ 
+-    map = hashmap_new(sizeof(int), N, seed, seed, hash_int, compare_ints_udata,
++    map = ld_hashmap_new(sizeof(int), N, seed, seed, hash_int, compare_ints_udata,
+                       NULL, NULL);
+     bench("set (cap)", N, {
+-        const int *v = hashmap_set(map, &vals[i]);
++        const int *v = ld_hashmap_set(map, &vals[i]);
+         assert(!v);
+     })
+     shuffle(vals, N, sizeof(int));
+     bench("get (cap)", N, {
+-        const int *v = hashmap_get(map, &vals[i]);
++        const int *v = ld_hashmap_get(map, &vals[i]);
+         assert(v && *v == vals[i]);
+     })
+     shuffle(vals, N, sizeof(int));
+     bench("delete (cap)" , N, {
+-        const int *v = hashmap_delete(map, &vals[i]);
++        const int *v = ld_hashmap_delete(map, &vals[i]);
+         assert(v && *v == vals[i]);
+     })
+ 
+-    hashmap_free(map);
++    ld_hashmap_free(map);
+ 
+ 
+     xfree(vals);
+@@ -1135,7 +1135,7 @@ static void benchmarks(void) {
+ }
+ 
+ int main(void) {
+-    hashmap_set_allocator(xmalloc, xfree);
++    ld_hashmap_set_allocator(xmalloc, xfree);
+ 
+     if (getenv("BENCH")) {
+         printf("Running hashmap.c benchmarks...\n");
+diff --git a/src/hashmap.h b/src/hashmap.h
+index b15c661..04a95e2 100644
+--- a/src/hashmap.h
++++ b/src/hashmap.h
+@@ -15,14 +15,14 @@ extern "C" {
+ 
+     struct hashmap;
+ 
+-    struct hashmap *hashmap_new(size_t elsize, size_t cap, uint64_t seed0,
++    struct hashmap *ld_hashmap_new(size_t elsize, size_t cap, uint64_t seed0,
+                                 uint64_t seed1,
+                                 uint64_t (*hash)(const void *item, uint64_t seed0, uint64_t seed1),
+                                 int (*compare)(const void *a, const void *b, void *udata),
+                                 void (*elfree)(void *item),
+                                 void *udata);
+ 
+-    struct hashmap *hashmap_new_with_allocator(void *(*malloc)(size_t),
++    struct hashmap *ld_hashmap_new_with_allocator(void *(*malloc)(size_t),
+                                                void *(*realloc)(void *, size_t), void (*free)(void*), size_t elsize,
+                                                size_t cap, uint64_t seed0, uint64_t seed1,
+                                                uint64_t (*hash)(const void *item, uint64_t seed0, uint64_t seed1),
+@@ -30,30 +30,30 @@ extern "C" {
+                                                void (*elfree)(void *item),
+                                                void *udata);
+ 
+-    void hashmap_free(struct hashmap *map);
+-    void hashmap_clear(struct hashmap *map, bool update_cap);
+-    size_t hashmap_count(struct hashmap *map);
+-    bool hashmap_oom(struct hashmap *map);
+-    const void *hashmap_get(struct hashmap *map, const void *item);
+-    const void *hashmap_set(struct hashmap *map, const void *item);
+-    const void *hashmap_delete(struct hashmap *map, const void *item);
+-    const void *hashmap_probe(struct hashmap *map, uint64_t position);
+-    bool hashmap_scan(struct hashmap *map, bool (*iter)(const void *item, void *udata), void *udata);
+-    bool hashmap_iter(struct hashmap *map, size_t *i, void **item);
+-
+-    uint64_t hashmap_sip(const void *data, size_t len, uint64_t seed0, uint64_t seed1);
+-    uint64_t hashmap_murmur(const void *data, size_t len, uint64_t seed0, uint64_t seed1);
+-    uint64_t hashmap_xxhash3(const void *data, size_t len, uint64_t seed0, uint64_t seed1);
+-
+-    const void *hashmap_get_with_hash(struct hashmap *map, const void *key, uint64_t hash);
+-    const void *hashmap_delete_with_hash(struct hashmap *map, const void *key, uint64_t hash);
+-    const void *hashmap_set_with_hash(struct hashmap *map, const void *item, uint64_t hash);
+-    void hashmap_set_grow_by_power(struct hashmap *map, size_t power);
+-    void hashmap_set_load_factor(struct hashmap *map, double load_factor);
+-
+-
+-    // DEPRECATED: use `hashmap_new_with_allocator`
+-    void hashmap_set_allocator(void *(*malloc)(size_t), void (*free)(void*));
++    void ld_hashmap_free(struct hashmap *map);
++    void ld_hashmap_clear(struct hashmap *map, bool update_cap);
++    size_t ld_hashmap_count(struct hashmap *map);
++    bool ld_hashmap_oom(struct hashmap *map);
++    const void *ld_hashmap_get(struct hashmap *map, const void *item);
++    const void *ld_hashmap_set(struct hashmap *map, const void *item);
++    const void *ld_hashmap_delete(struct hashmap *map, const void *item);
++    const void *ld_hashmap_probe(struct hashmap *map, uint64_t position);
++    bool ld_hashmap_scan(struct hashmap *map, bool (*iter)(const void *item, void *udata), void *udata);
++    bool ld_hashmap_iter(struct hashmap *map, size_t *i, void **item);
++
++    uint64_t ld_hashmap_sip(const void *data, size_t len, uint64_t seed0, uint64_t seed1);
++    uint64_t ld_hashmap_murmur(const void *data, size_t len, uint64_t seed0, uint64_t seed1);
++    uint64_t ld_hashmap_xxhash3(const void *data, size_t len, uint64_t seed0, uint64_t seed1);
++
++    const void *ld_hashmap_get_with_hash(struct hashmap *map, const void *key, uint64_t hash);
++    const void *ld_hashmap_delete_with_hash(struct hashmap *map, const void *key, uint64_t hash);
++    const void *ld_hashmap_set_with_hash(struct hashmap *map, const void *item, uint64_t hash);
++    void ld_hashmap_set_grow_by_power(struct hashmap *map, size_t power);
++    void ld_hashmap_set_load_factor(struct hashmap *map, double load_factor);
++
++
++    // DEPRECATED: use `ld_hashmap_new_with_allocator`
++    void ld_hashmap_set_allocator(void *(*malloc)(size_t), void (*free)(void*));
+ 
+     #if defined(__cplusplus)
+ }
+diff --git a/src/properties.c b/src/properties.c
+index cfe23dc..141edfe 100644
+--- a/src/properties.c
++++ b/src/properties.c
+@@ -61,26 +61,26 @@ int property_compare(const void *a, const void *b, void *udata)
+ uint64_t property_hash(const void *item, uint64_t seed0, uint64_t seed1)
+ {
+     const property_entry *p = item;
+-    return hashmap_sip(p->name, strlen(p->name), seed0, seed1);
++    return ld_hashmap_sip(p->name, strlen(p->name), seed0, seed1);
+ }
+ 
+ int init_properties(ld_pcmstream_t pcmstream)
+ {
+-    struct hashmap *h = hashmap_new(sizeof(property_entry), 0, 0, 0, property_hash, property_compare, NULL, NULL);
++    struct hashmap *h = ld_hashmap_new(sizeof(property_entry), 0, 0, 0, property_hash, property_compare, NULL, NULL);
+     pcmstream->_internal->properties = h;
+ }
+ 
+ void destroy_properties(ld_pcmstream_t pcmstream)
+ {
+     if(pcmstream->_internal->properties) {
+-        hashmap_free((struct hashmap*)pcmstream->_internal->properties);
++        ld_hashmap_free((struct hashmap*)pcmstream->_internal->properties);
+         pcmstream->_internal->properties = NULL;
+     }
+ }
+ 
+ void set_property_int(ld_pcmstream_t pcmstream, const char *property, int value)
+ {
+-    hashmap_set(pcmstream->_internal->properties, &(property_entry){
++    ld_hashmap_set(pcmstream->_internal->properties, &(property_entry){
+         .name = property,
+         .isInteger = 1,
+         .integer = value,
+@@ -90,7 +90,7 @@ void set_property_int(ld_pcmstream_t pcmstream, const char *property, int value)
+ 
+ void set_property_string(ld_pcmstream_t pcmstream, const char *property, const char *value)
+ {
+-    hashmap_set(pcmstream->_internal->properties, &(property_entry){
++    ld_hashmap_set(pcmstream->_internal->properties, &(property_entry){
+         .name = property,
+         .isInteger = 0,
+         .integer = 0,
+@@ -101,7 +101,7 @@ void set_property_string(ld_pcmstream_t pcmstream, const char *property, const c
+ 
+ LDEXPORT int ld_pcmstream_get_int(ld_pcmstream_t stream, const char *property, int* value)
+ {
+-    const property_entry *result = hashmap_get(stream->_internal->properties, &(property_entry){ .name = property });
++    const property_entry *result = ld_hashmap_get(stream->_internal->properties, &(property_entry){ .name = property });
+     if(result && result->isInteger) {
+         if(value) {
+             *value = result->integer;
+@@ -113,7 +113,7 @@ LDEXPORT int ld_pcmstream_get_int(ld_pcmstream_t stream, const char *property, i
+ 
+ LDEXPORT int ld_pcmstream_get_string(ld_pcmstream_t stream, const char *property, char *buffer, int size)
+ {
+-    const property_entry *result = hashmap_get(stream->_internal->properties, &(property_entry){ .name = property });
++    const property_entry *result = ld_hashmap_get(stream->_internal->properties, &(property_entry){ .name = property });
+     if(result) {
+         if(result->isInteger) {
+             return snprintf(buffer, size, "%d", result->integer);
+@@ -128,7 +128,7 @@ LDEXPORT void ld_pcmstream_print_properties(ld_pcmstream_t stream)
+ {
+     size_t iter = 0;
+     void *iter_val;
+-    while (hashmap_iter (stream->_internal->properties, &iter, &iter_val)) {
++    while (ld_hashmap_iter (stream->_internal->properties, &iter, &iter_val)) {
+         property_entry *pa = iter_val;
+         if(pa->isInteger) {
+             LOG_S_INFO_F(stream, "%s: %d", pa->name, pa->integer);
