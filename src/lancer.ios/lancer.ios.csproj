@@ -36,6 +36,9 @@
   <ItemGroup>
     <NativeFramework Include="OpenGLES" />
     <NativeFramework Include="OpenAL" />
+    <NativeFramework Include="CoreText" />
+    <NativeFramework Include="CoreGraphics" />
+    <NativeFramework Include="CoreFoundation" />
     <NativeSystemLibrary Include="c++" />
   </ItemGroup>
 
