@@ -77,7 +77,8 @@ jobs:
             -p:EnableCodeSigning=false \
             -p:ValidateXcodeVersion=false \
             -p:NoDSymUtil=true \
-            -p:NoSymbolStrip=true
+            -p:NoSymbolStrip=true \
+            -p:MdimportPath=/usr/bin/mdimport
 
       - name: Package .app and show bundle contents
         run: |
