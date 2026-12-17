@@ -80,19 +80,21 @@ jobs:
             -p:NoSymbolStrip=true \
             -p:MdimportPath=/usr/bin/mdimport
 
-      - name: Package .app and show bundle contents
+      - name: Package unsigned IPA (Payload/LibreLancer.app)
         run: |
           APP="src/lancer.ios/bin/Release/net10.0-ios/ios-arm64/LibreLancer.app"
-          ls -la "$APP"
+          ls -la "$APP" | head -n 30
           du -sh "$APP"
           otool -L "$APP/LibreLancer" | head -n 40
-          ditto -c -k --sequesterRsrc --keepParent "$APP" LibreLancer-ios-arm64-unsigned.zip
-          ls -lh LibreLancer-ios-arm64-unsigned.zip
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload LibreLancer-ios-arm64-unsigned.ipa
+          ls -lh LibreLancer-ios-arm64-unsigned.ipa
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LibreLancer-ios-arm64
-          path: LibreLancer-ios-arm64-unsigned.zip
+          name: LibreLancer-ios-arm64-ipa
+          path: LibreLancer-ios-arm64-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
