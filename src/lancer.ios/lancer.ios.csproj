@@ -10,7 +10,7 @@
     <!-- Tells LibreLancer.* to also build their net10.0-ios target (UIKit/EAGL backend) -->
     <EnableIOS>true</EnableIOS>
 
-    <AssemblyName>LibreLancer</AssemblyName>
+    <AssemblyName>LibreLancer.iOS</AssemblyName>
     <PackageId>LibreLancer.iOS</PackageId>
     <RootNamespace>lancer.ios</RootNamespace>
     <ApplicationId>net.librelancer.ios</ApplicationId>
