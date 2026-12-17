@@ -70,7 +70,14 @@ jobs:
         run: bash scripts/ios/build-ios-natives.sh
 
       - name: Build LibreLancer.app (unsigned, arm64, prebuilt shaders)
-        run: bash scripts/ios/build-ios.sh -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false
+        # NoDSymUtil/NoSymbolStrip skip the post-processing steps that invoke Xcode command line
+        # tools through xcrun (which is unreliable with Xcode 26.0 on the macOS 15 runner image).
+        run: |
+          bash scripts/ios/build-ios.sh \
+            -p:EnableCodeSigning=false \
+            -p:ValidateXcodeVersion=false \
+            -p:NoDSymUtil=true \
+            -p:NoSymbolStrip=true
 
       - name: Package .app and show bundle contents
         run: |
