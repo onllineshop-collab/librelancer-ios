@@ -58,6 +58,9 @@ jobs:
           git -C extern/thorncompiler apply "$GITHUB_WORKSPACE/scripts/ios/patches/thorncompiler.patch"
           git -C extern/blurgtext apply "$GITHUB_WORKSPACE/scripts/ios/patches/blurgtext.patch"
 
+      - name: Clean stale .NET installation
+        run: rm -rf "$HOME/.dotnet"
+
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
