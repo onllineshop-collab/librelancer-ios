@@ -157,7 +157,9 @@ namespace LibreLancer.Render
                 LightsBuffer.Bind(ref lights);
                 material.MaterialAnim = anim;
                 material.World = world;
+                long mut = FrameProfiler.Begin();
                 material.Use(rstate, buffer.VertexType, ref lights.Uniform, userData);
+                FrameProfiler.Mark(ProfSlot.MatUseCmd, ref mut);
                 material.EnvMap = envMap;
                 if (material.DoubleSided)
                 {

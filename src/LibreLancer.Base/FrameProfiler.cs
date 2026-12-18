@@ -30,6 +30,21 @@ public enum ProfSlot
     RoomScene,
     RoomUIWidget,
     RoomUI,
+    VboBase,
+    VboApply,
+    VboDrawCall,
+    ApplyState,
+    ApplyTextures,
+    ApplyVertexTex,
+    ApplyShaderCall,
+    ApplyShaderUse,
+    ApplyStorage,
+    ShaderUseSetup,
+    ShaderBlockCpu,
+    ShaderBlockUpload,
+    ShaderSamplers,
+    MatUseCmd,
+    MatUseImmediate,
     Count
 }
 

@@ -122,11 +122,14 @@ internal class GLVertexBuffer : IVertexBuffer
 
     public void Draw(PrimitiveTypes primitiveType, int baseVertex, int startIndex, int primitiveCount)
     {
+        long pt = FrameProfiler.Begin();
         if (primitiveCount == 0) throw new InvalidOperationException("primitiveCount can't be 0");
         if (ElementBuffer == null)
             throw new InvalidOperationException("Cannot use drawElementsBaseVertex without element buffer");
         EnsureBaseVertex(baseVertex);
+        FrameProfiler.Mark(ProfSlot.VboBase, ref pt);
         ctx.Apply ();
+        FrameProfiler.Mark(ProfSlot.VboApply, ref pt);
         int indexElementCount = primitiveType.GetArrayLength (primitiveCount);
         GLBind.VertexArray (currentVao);
         if (GL.Extensions.BaseVertex)
@@ -144,6 +147,7 @@ internal class GLVertexBuffer : IVertexBuffer
                 GL.GL_UNSIGNED_SHORT,
                 (IntPtr)(startIndex * 2));
         }
+        FrameProfiler.Mark(ProfSlot.VboDrawCall, ref pt);
     }
 
     public unsafe void DrawImmediateElements(PrimitiveTypes primitiveTypes, int baseVertex, ReadOnlySpan<ushort> elements)

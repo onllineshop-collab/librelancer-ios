@@ -410,6 +410,7 @@ internal class GLRenderContext : IRenderContext
 
     public unsafe void ApplyShader(IShader shader)
     {
+        long spt = FrameProfiler.Begin();
         // Set camera.
         if (cameraTag != uploadCameraTag)
         {
@@ -422,6 +423,7 @@ internal class GLRenderContext : IRenderContext
 
         var gShader = (GLShader)shader;
         gShader.UseProgram(RenderTarget != null);
+        FrameProfiler.Mark(ProfSlot.ApplyShaderUse, ref spt);
         for (int i = 0; i < gShader.Textures.Length; i++)
         {
             var unit = gShader.Textures[i].Unit;
@@ -440,12 +442,14 @@ internal class GLRenderContext : IRenderContext
                     t.SetSamplerState(unit, samplers[sampler]);
             }
         }
+        FrameProfiler.Mark(ProfSlot.ShaderSamplers, ref spt);
         applied.Shader = shader;
     }
 
 
     public void Apply()
     {
+        long pt = FrameProfiler.Begin();
         ApplyRenderTarget();
 
         var frontFaceReq = RenderTarget != null ? GL.GL_CW : GL.GL_CCW;
@@ -548,6 +552,7 @@ internal class GLRenderContext : IRenderContext
             GL.PolygonOffset(requested.PolygonOffset.X, requested.PolygonOffset.Y);
         }
 
+        FrameProfiler.Mark(ProfSlot.ApplyState, ref pt);
         // Set texture state.
         // We check unit 0 every time as we use that
         // unit for modifying texture data.
@@ -563,6 +568,7 @@ internal class GLRenderContext : IRenderContext
                 GLBind.BindTexture(i, GL.GL_TEXTURE_2D, 0);
             }
         }
+        FrameProfiler.Mark(ProfSlot.ApplyTextures, ref pt);
         // Don't check index 0 vertex texture (unit 8) if not needed.
         for (int i = 0; i < lastVertexTextureApply; i++)
         {
@@ -576,11 +582,13 @@ internal class GLRenderContext : IRenderContext
                 GLBind.BindTexture(i + 8, GL.GL_TEXTURE_2D, 0);
             }
         }
+        FrameProfiler.Mark(ProfSlot.ApplyVertexTex, ref pt);
         lastTextureApply = 0;
 
         if (requested.Shader is GLShader sh)
         {
             ApplyShader(requested.Shader);
+            FrameProfiler.Mark(ProfSlot.ApplyShaderCall, ref pt);
             foreach (var unit in sh.UsedStorageBindings)
             {
                 var st = RequestedStores[unit];
@@ -591,6 +599,7 @@ internal class GLRenderContext : IRenderContext
                     BoundStores[unit] = st;
                 }
             }
+            FrameProfiler.Mark(ProfSlot.ApplyStorage, ref pt);
         }
 
     }
