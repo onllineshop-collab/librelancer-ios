@@ -370,6 +370,23 @@ namespace LibreLancer.Render
 
         public Dictionary<string, DfmHardpoint> Hardpoints = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// Resolve a DFM skeleton part name (Root, Body_Head, UpperTorso, LLowArm, ...)
+        /// relative to the character root. Used by THN AttachEntity(Part) events.
+        /// </summary>
+        public IRenderHardpoint? GetPart(string name)
+        {
+            if (BodySkinning.Bones.TryGetValue(name, out var bone))
+                return new DfmPartHardpoint(bone, null);
+            if (HeadSkinning != null && HeadSkinning.Bones.TryGetValue(name, out bone))
+                return new DfmPartHardpoint(bone, HeadConnection);
+            if (LeftHandSkinning != null && LeftHandSkinning.Bones.TryGetValue(name, out bone))
+                return new DfmPartHardpoint(bone, LeftHandConnection);
+            if (RightHandSkinning != null && RightHandSkinning.Bones.TryGetValue(name, out bone))
+                return new DfmPartHardpoint(bone, RightHandConnection);
+            return null;
+        }
+
         public bool GetAccessoryTransform(RigidModel model, string hpAccessory, string hpSkel, Matrix4x4 world,
             out Matrix4x4 result)
         {

@@ -20,3 +20,10 @@ public class DfmHardpoint : IRenderHardpoint
                                     (Bone?.LocalTransform ?? Transform3D.Identity) *
                                     (Connection?.Transform ?? Transform3D.Identity);
 }
+
+/// <summary>A DFM skeleton bone exposed as a THN attachment target (no hardpoint offset).</summary>
+public class DfmPartHardpoint(BoneInstance bone, DfmSkeletonManager.Connection? connection) : IRenderHardpoint
+{
+    public Transform3D Transform => (bone?.LocalTransform ?? Transform3D.Identity) *
+                                    (connection?.Transform ?? Transform3D.Identity);
+}

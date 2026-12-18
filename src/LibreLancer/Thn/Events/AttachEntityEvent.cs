@@ -96,9 +96,11 @@ namespace LibreLancer.Thn.Events
                 {
                     if (objB.Object?.RenderComponent is CharacterRenderer ch && !string.IsNullOrEmpty(TargetPart))
                     {
-                        // DFM characters have no RigidModel parts. Scripts often attach props to a
-                        // bone/hardpoint on a character; try skeleton hardpoints first.
-                        hardpoint = GetHardpoint(objB.Object, TargetPart);
+                        // DFM characters have no RigidModel parts: their "parts" are skeleton bones
+                        // (Root, Body_Head, UpperTorso, LLowArm, ...) used by THN attachments/IK.
+                        hardpoint = ch.Skeleton.GetPart(TargetPart);
+                        if (hardpoint == null)
+                            hardpoint = GetHardpoint(objB.Object, TargetPart);
                         if (hardpoint == null)
                         {
                             FLLog.Error("Thn", $"Could not get character part {TargetPart} on {objB.Name} ({Targets[0]} -> {Targets[1]}, flags={Flags})");

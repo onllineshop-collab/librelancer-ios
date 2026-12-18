@@ -629,7 +629,7 @@ internal sealed class UIKitGame : IGame
                     profFrames = 0;
                     profWall = profUpdate = profDraw = profPresent = profMaxFrame = 0;
                 }
-                if (UIKitHost.AutoShots && autoTestShotTimer >= 5.0 && autoTestShotIndex < 30)
+                if (UIKitHost.AutoShots && autoTestShotTimer >= 5.0 && autoTestShotIndex < 60)
                 {
                     autoTestShotTimer = 0;
                     try
