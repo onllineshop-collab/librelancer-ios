@@ -80,11 +80,15 @@ public unsafe class Renderer2D : IDisposable
     internal Renderer2D(RenderContext rstate)
     {
         RenderContext = rstate;
+        FLLog.Info("Render", "Renderer2D: Shader2D");
         ImgShader = ShaderBundle.FromResource<Renderer2D>(rstate, "Shader2D.bin").Get(0);
+        FLLog.Info("Render", "Renderer2D: Dot texture");
         Dot = new Texture2D(rstate, 1, 1, 1, SurfaceFormat.R8);
         Dot.SetData(new byte[] { 255 });
         pool = new();
+        FLLog.Info("Render", "Renderer2D: RichTextEngine");
         RichText = new RichTextEngine(RenderContext, this);
+        FLLog.Info("Render", "Renderer2D: done");
     }
 
 

@@ -26,6 +26,12 @@ public class AppDelegate : UIApplicationDelegate
         return true;
     }
 
+    [Export("application:openURL:options:")]
+    public bool OpenUrl(UIApplication app, NSUrl url, NSDictionary options)
+    {
+        return true;
+    }
+
     public override void DidEnterBackground(UIApplication application) => UIKitHost.Suspended = true;
     public override void WillEnterForeground(UIApplication application) => UIKitHost.Suspended = false;
     public override void WillTerminate(UIApplication application) => UIKitHost.Suspended = true;

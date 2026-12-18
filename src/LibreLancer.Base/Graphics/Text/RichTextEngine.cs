@@ -24,24 +24,31 @@ public class RichTextEngine
 
     private IntPtr AllocateTexture(int width, int height)
     {
+        FLLog.Info("RichText", $"AllocateTexture {width}x{height} slot {nextTex}");
         textures[nextTex] = new Texture2D(context!, width, height);
         nextTex++;
+        FLLog.Info("RichText", "AllocateTexture done");
         return (IntPtr) (nextTex - 1);
     }
 
     private unsafe void TextureUpdate(IntPtr userdata, IntPtr buffer, int x, int y, int width, int height)
     {
+        FLLog.Info("RichText", $"TextureUpdate slot {userdata} {x},{y} {width}x{height}");
         var tex = textures[(int) userdata];
         var span = new Span<byte>((void*)buffer, width * height * 4);
         tex.SetData(0, new Rectangle(x, y, width, height), span);
+        FLLog.Info("RichText", "TextureUpdate done");
     }
 
     internal RichTextEngine(RenderContext context, Renderer2D renderer)
     {
         textures = new Texture2D[32];
         this.context = context;
+        FLLog.Info("RichText", "new Blurg");
         blurg = new Blurg(AllocateTexture, TextureUpdate);
+        FLLog.Info("RichText", $"blurg handle {blurg.Handle}");
         blurg.EnableSystemFonts();
+        FLLog.Info("RichText", "EnableSystemFonts done");
     }
 
     public void AddTtfFile(string id, ReadOnlySpan<byte> data)
