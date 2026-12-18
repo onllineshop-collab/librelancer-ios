@@ -60,13 +60,16 @@ namespace LibreLancer.Render
 
         protected unsafe void SetWorld(Shader shader, Matrix4x4 world, Matrix4x4 normal)
         {
+            long pt = FrameProfiler.BeginDetail();
             shader.UniformBlockTag(0) = ulong.MaxValue;
             var b = new WorldBuffer() { WorldMatrix = world, NormalMatrix = normal };
             shader.SetUniformBlock(0, ref b);
+            FrameProfiler.MarkDetail(ProfSlot.MatSetWorld, ref pt);
         }
 
         protected unsafe void SetWorld(Shader shader)
         {
+            long pt = FrameProfiler.BeginDetail();
             if (World.Source == (Matrix4x4*) 0)
             {
                 SetWorld(shader, Matrix4x4.Identity, Matrix4x4.Identity);
@@ -77,11 +80,14 @@ namespace LibreLancer.Render
                 shader.SetUniformBlock(0, ref Unsafe.AsRef<WorldBuffer>(World.Source), true);
                 shader.UniformBlockTag(0) = World.ID;
             }
+            FrameProfiler.MarkDetail(ProfSlot.MatSetWorld, ref pt);
         }
 
         public static unsafe void SetLights(Shader shader, ref ShaderLightingUniform lighting)
         {
+            long pt = FrameProfiler.BeginDetail();
             shader.SetUniformBlock(2, ref lighting);
+            FrameProfiler.MarkDetail(ProfSlot.MatSetLights, ref pt);
         }
 
         protected Texture? GetTexture(int cacheIndex, string? tex, bool bindNull = true)
@@ -157,6 +163,7 @@ namespace LibreLancer.Render
         protected void BindTexture(RenderContext rstate, int cacheidx, string? tex, int unit, SamplerFlags flags,
             string? nullName = null)
         {
+            long pt = FrameProfiler.BeginDetail();
             if (tex == null)
             {
                 tex = nullName ?? ResourceManager.NullTextureName;
@@ -207,8 +214,12 @@ namespace LibreLancer.Render
             {
                 wrapT = WrapMode.MirroredRepeat;
             }
-            rstate.Textures[unit] = texture;
-            rstate.Samplers[unit] = new(rstate.PreferredFilterLevel, wrapS, wrapT);
+            if (!ReferenceEquals(rstate.Textures[unit], texture))
+                rstate.Textures[unit] = texture;
+            var sampler = new SamplerState(rstate.PreferredFilterLevel, wrapS, wrapT);
+            if (!rstate.Samplers[unit].Equals(sampler))
+                rstate.Samplers[unit] = sampler;
+            FrameProfiler.MarkDetail(ProfSlot.MatBindTex, ref pt);
         }
     }
 }

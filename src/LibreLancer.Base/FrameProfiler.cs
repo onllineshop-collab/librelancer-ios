@@ -37,6 +37,7 @@ public enum ProfSlot
     ApplyTextures,
     ApplyVertexTex,
     ApplyShaderCall,
+    ApplyCameraUpload,
     ApplyShaderUse,
     ApplyStorage,
     ShaderUseSetup,
@@ -45,6 +46,9 @@ public enum ProfSlot
     ShaderSamplers,
     MatUseCmd,
     MatUseImmediate,
+    MatSetWorld,
+    MatBindTex,
+    MatSetLights,
     Count
 }
 
@@ -55,6 +59,7 @@ public enum ProfSlot
 public static class FrameProfiler
 {
     public static bool Enabled;
+    public static bool Detailed;
     private static readonly double[] values = new double[(int)ProfSlot.Count];
     private static readonly int[] counts = new int[(int)ProfSlot.Count];
     private static int drawCalls;
@@ -62,9 +67,21 @@ public static class FrameProfiler
 
     public static long Begin() => Enabled ? Stopwatch.GetTimestamp() : 0;
 
+    public static long BeginDetail() => Detailed ? Stopwatch.GetTimestamp() : 0;
+
     public static void Mark(ProfSlot slot, ref long mark)
     {
         if (!Enabled || mark == 0)
+            return;
+        var now = Stopwatch.GetTimestamp();
+        values[(int)slot] += (now - mark) * msPerTick;
+        counts[(int)slot]++;
+        mark = now;
+    }
+
+    public static void MarkDetail(ProfSlot slot, ref long mark)
+    {
+        if (!Detailed || mark == 0)
             return;
         var now = Stopwatch.GetTimestamp();
         values[(int)slot] += (now - mark) * msPerTick;

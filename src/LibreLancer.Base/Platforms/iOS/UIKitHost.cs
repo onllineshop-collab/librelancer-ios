@@ -25,6 +25,8 @@ public static class UIKitHost
     public static bool AutoTest;
     /// <summary>Also enabled when the URL contains "autoshots"; captures a screenshot every 5 seconds.</summary>
     public static bool AutoShots;
+    /// <summary>Enabled when the URL contains "profile"; turns on fine-grained per-draw timing (slow).</summary>
+    public static bool AutoProfile;
 
     /// <summary>The key window (for presenting alerts from the game thread).</summary>
     public static UIWindow? KeyWindow => Window;

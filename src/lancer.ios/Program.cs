@@ -34,7 +34,8 @@ public class AppDelegate : UIApplicationDelegate
         {
             UIKitHost.AutoTest = true;
             UIKitHost.AutoShots = urlString.Contains("autoshots", StringComparison.OrdinalIgnoreCase);
-            FLLog.Info("iOS", "AutoTest mode enabled" + (UIKitHost.AutoShots ? " (screenshots)" : " (no screenshots)"));
+            UIKitHost.AutoProfile = urlString.Contains("profile", StringComparison.OrdinalIgnoreCase);
+            FLLog.Info("iOS", "AutoTest mode enabled" + (UIKitHost.AutoShots ? " (screenshots)" : " (no screenshots)") + (UIKitHost.AutoProfile ? " (detailed profile)" : ""));
         }
         return true;
     }

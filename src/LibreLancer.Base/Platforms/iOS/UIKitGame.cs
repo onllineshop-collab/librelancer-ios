@@ -524,6 +524,7 @@ internal sealed class UIKitGame : IGame
         UIKitHost.Overlay?.SetVisible(true);
 
         FrameProfiler.Enabled = UIKitHost.AutoTest;
+        FrameProfiler.Detailed = UIKitHost.AutoTest && UIKitHost.AutoProfile;
         running = true;
         clock.Restart();
         double last = 0;

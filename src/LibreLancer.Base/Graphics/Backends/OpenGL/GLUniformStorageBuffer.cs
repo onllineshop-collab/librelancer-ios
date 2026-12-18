@@ -69,13 +69,17 @@ internal sealed class GLUniformStorageBuffer : GLAbstractStorage, IStorageBuffer
     }
 
 
-    // GL_MAP_INVALIDATE_BUFFER_BIT causes slowdowns on intel hardware.
+    // GL_MAP_INVALIDATE_BUFFER_BIT causes slowdowns on intel hardware, but on GLES (PowerVR on
+    // iOS) mapping without it makes the driver wait for the GPU to finish using the previous
+    // frame's buffer before returning a pointer (which serialised CPU and GPU every frame).
     public IntPtr BeginStreaming()
     {
         if (mapping != IntPtr.Zero) throw new InvalidOperationException("Already mapped!");
         GLBind.UniformBuffer(ID);
-        mapping = GL.MapBufferRange(GL.GL_UNIFORM_BUFFER, 0, size * stride,
-            GL.GL_MAP_WRITE_BIT);
+        uint flags = (uint)GL.GL_MAP_WRITE_BIT;
+        if (GL.GLES)
+            flags |= (uint)GL.GL_MAP_INVALIDATE_BUFFER_BIT;
+        mapping = GL.MapBufferRange(GL.GL_UNIFORM_BUFFER, 0, size * stride, flags);
         return mapping;
     }
 

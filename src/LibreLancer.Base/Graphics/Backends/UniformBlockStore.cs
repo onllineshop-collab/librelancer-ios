@@ -34,8 +34,7 @@ class UniformBlockStore: IDisposable
         int totalSz = 0;
         for (int i = 0; i < Blocks.Length; i++)
         {
-            // staging + actual
-            totalSz += Blocks[i].SizeInBytes * 2;
+            totalSz += Blocks[i].SizeInBytes;
         }
         if (totalSz <= 0)
             return;
@@ -46,9 +45,9 @@ class UniformBlockStore: IDisposable
         //uniforms
         for (int i = 0; i < Blocks.Length; i++)
         {
-            Blocks[i].BlockSet = uniformMemory + memStart;
-            Blocks[i].BlockCurrent = uniformMemory + memStart + Blocks[i].SizeInBytes;
-            memStart += Blocks[i].SizeInBytes * 2;
+            Blocks[i].BlockCurrent = uniformMemory + memStart;
+            Blocks[i].BlockSet = Blocks[i].BlockCurrent;
+            memStart += Blocks[i].SizeInBytes;
         }
     }
 
@@ -58,16 +57,10 @@ class UniformBlockStore: IDisposable
         if ((BlocksSet & (1 << index)) == 0) //Block does not exist (array)
             return false;
         ref var b = ref Blocks[index];
-        if (!b.ForceUpdate && b.Version == b.VersionSet) // SetUniformBlock<T> not called
+        if (b.Version == b.VersionSet) // SetUniformBlock<T> not called or no change
             return false;
         b.VersionSet = b.Version;
         size = b.SizeInBytes;
-        var blockSet = new Span<byte>((void*)b.BlockSet, size);
-        var blockCurrent = new Span<byte>((void*)b.BlockCurrent, size);
-        if (!b.ForceUpdate && blockSet.SequenceEqual(blockCurrent))
-            return false;
-        b.ForceUpdate = false;
-        blockCurrent.CopyTo(blockSet);
         return true;
     }
 
@@ -75,13 +68,16 @@ class UniformBlockStore: IDisposable
     {
         if ((BlocksSet & 1 << index) == 0)
             return;
-        var dst = new Span<byte>((void*)Blocks[index].BlockCurrent, Blocks[index].SizeInBytes);
+        ref var b = ref Blocks[index];
+        var dst = new Span<byte>((void*)b.BlockCurrent, b.SizeInBytes);
         var src = MemoryMarshal.Cast<T, byte>(MemoryMarshal.CreateSpan(ref data, 1));
-        if (forceUpdate)
+        if (!forceUpdate && src.Length <= dst.Length && src.SequenceEqual(dst.Slice(0, src.Length)))
         {
-            Blocks[index].ForceUpdate = true;
+            return;
         }
-        Blocks[index].Version++;
+        if (forceUpdate)
+            b.ForceUpdate = true;
+        b.Version++;
         if (src.Length > dst.Length)
         {
             src.Slice(0, dst.Length).CopyTo(dst);

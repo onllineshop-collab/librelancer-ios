@@ -235,9 +235,9 @@ namespace LibreLancer
                 mat.Render.World = handle;
                 mat.Render.MaterialAnim = ma;
                 mat.Render.OpacityMultiplier = opacity;
-                long mut = FrameProfiler.Begin();
+                long mut = FrameProfiler.BeginDetail();
                 mat.Render.Use(renderContext, l.Resource.VertexResource!.VertexBuffer!.VertexType, ref lightHandle.Uniform, userData);
-                FrameProfiler.Mark(ProfSlot.MatUseImmediate, ref mut);
+                FrameProfiler.MarkDetail(ProfSlot.MatUseImmediate, ref mut);
                 l.Resource.VertexResource.VertexBuffer.Draw(
                     PrimitiveTypes.TriangleList,
                     dc.BaseVertex + l.Resource.VertexResource.BaseVertex,

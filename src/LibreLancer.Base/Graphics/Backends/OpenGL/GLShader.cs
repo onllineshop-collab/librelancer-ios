@@ -224,7 +224,7 @@ internal class GLShader : IShader
 
     public void UseProgram(bool flipY)
     {
-        long pt = FrameProfiler.Begin();
+        long pt = FrameProfiler.BeginDetail();
         GLBind.UseProgram(programID);
         float flipValue = flipY ? -1f : 1f;
         // ReSharper disable once CompareOfFloatsByEqualityOperator
@@ -233,24 +233,24 @@ internal class GLShader : IShader
             flipUniform = flipValue;
             GL.Uniform1f(flipLocation, flipUniform);
         }
-        FrameProfiler.Mark(ProfSlot.ShaderUseSetup, ref pt);
+        FrameProfiler.MarkDetail(ProfSlot.ShaderUseSetup, ref pt);
         for (int i = 0; i < blocks.Blocks.Length; i++)
         {
-            long bt = FrameProfiler.Begin();
+            long bt = FrameProfiler.BeginDetail();
             bool changed = blocks.UpdateBlock(i, out var size);
-            FrameProfiler.Mark(ProfSlot.ShaderBlockCpu, ref bt);
+            FrameProfiler.MarkDetail(ProfSlot.ShaderBlockCpu, ref bt);
             if (!changed)
                 continue;
             ref var b = ref blocks.Blocks[i];
             if ((blocksInteger & (1 << i)) != 0)
             {
-                GL.Uniform4iv(b.VertexBinding, size / 16, b.BlockSet);
+                GL.Uniform4iv(b.VertexBinding, size / 16, b.BlockCurrent);
             }
             else
             {
-                GL.Uniform4fv(b.VertexBinding, size / 16, b.BlockSet);
+                GL.Uniform4fv(b.VertexBinding, size / 16, b.BlockCurrent);
             }
-            FrameProfiler.Mark(ProfSlot.ShaderBlockUpload, ref bt);
+            FrameProfiler.MarkDetail(ProfSlot.ShaderBlockUpload, ref bt);
         }
     }
 }
