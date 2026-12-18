@@ -187,7 +187,8 @@ public unsafe class AudioManager
             Al.alSourcef(src, Al.AL_MAX_DISTANCE, Math.Max(0.001f, prop.MaxDistance));
             Al.alSourcef(src, Al.AL_CONE_INNER_ANGLE, Math.Clamp(prop.ConeInnerAngle, 0, 360));
             Al.alSourcef(src, Al.AL_CONE_OUTER_ANGLE, Math.Clamp(prop.ConeOuterAngle, 0, 360));
-            Al.alSourcef(src, Al.AL_CONE_OUTER_GAIN, Math.Clamp(prop.ConeOuterGain, 0, 1));
+            // Apple's OpenAL rejects a zero outer cone gain with AL_INVALID_VALUE
+            Al.alSourcef(src, Al.AL_CONE_OUTER_GAIN, Math.Clamp(prop.ConeOuterGain, 0.0001f, 1));
         }
         else
         {
@@ -668,7 +669,7 @@ public unsafe class AudioManager
                             Al.alSourcef((uint)message.Instance.Source,
                                 Al.AL_CONE_OUTER_ANGLE, Math.Clamp(message.Data.Y, 0, 360));
                             Al.alSourcef((uint)message.Instance.Source,
-                                Al.AL_CONE_OUTER_GAIN, Math.Clamp(message.Data.Z, 0, 1));
+                                Al.AL_CONE_OUTER_GAIN, Math.Clamp(message.Data.Z, 0.0001f, 1));
                         }
                         message.Instance.SetProperties.ConeInnerAngle = Math.Clamp(message.Data.X, 0, 360);
                         message.Instance.SetProperties.ConeOuterAngle = Math.Clamp(message.Data.Y, 0, 360);

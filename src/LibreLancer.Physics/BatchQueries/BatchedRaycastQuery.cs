@@ -34,7 +34,7 @@ static class BatchedRaycastQuery
         public bool Hit;
     }
 
-    unsafe struct HitHandler : IRayHitHandler
+    internal unsafe struct HitHandler : IRayHitHandler
     {
         public Buffer<RayHit> Hits;
         public PhysicsWorld World;

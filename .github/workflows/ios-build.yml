@@ -57,6 +57,7 @@ jobs:
           git -C extern/lancerdecode apply "$GITHUB_WORKSPACE/scripts/ios/patches/lancerdecode.patch"
           git -C extern/thorncompiler apply "$GITHUB_WORKSPACE/scripts/ios/patches/thorncompiler.patch"
           git -C extern/blurgtext apply "$GITHUB_WORKSPACE/scripts/ios/patches/blurgtext.patch"
+          git -C extern/bepuphysics2 apply "$GITHUB_WORKSPACE/scripts/ios/patches/bepuphysics.patch"
 
       - name: Clean stale .NET installation
         run: rm -rf "$HOME/.dotnet"

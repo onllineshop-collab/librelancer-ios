@@ -55,6 +55,9 @@ namespace LibreLancer.Physics
 
         public PhysicsWorld(ConvexShapeCollection convexCollection)
         {
+            if (Environment.GetEnvironmentVariable("LIBRELANCER_AOT_SEED") == "1")
+                PhysicsAotSeeds.Seed();
+
             BufferPool = new BufferPool();
             ConvexCollection = convexCollection;
 
@@ -176,7 +179,7 @@ namespace LibreLancer.Physics
             obj = default;
         }
 
-        private readonly struct SweepHandler(PhysicsWorld world) : ISweepHitHandler
+        internal readonly struct SweepHandler(PhysicsWorld world) : ISweepHitHandler
         {
             public readonly List<PhysicsObject?> Result = [];
 
@@ -223,7 +226,7 @@ namespace LibreLancer.Physics
             return handler.Result;
         }
 
-        private struct HitHandler(PhysicsWorld world, bool allowDynAsteroids, PhysicsObject? self) : IRayHitHandler
+        internal struct HitHandler(PhysicsWorld world, bool allowDynAsteroids, PhysicsObject? self) : IRayHitHandler
         {
             public PhysicsObject? Result;
             public object? ResultTag;

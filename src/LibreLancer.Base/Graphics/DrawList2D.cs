@@ -33,6 +33,7 @@ public class DrawList2D
 
     private Texture2D dot;
     private ushort currentMode = BlendMode.Normal;
+    private static int invalidBlendLogged;
 
     private Rectangle? activeClip = null;
 
@@ -185,7 +186,19 @@ public class DrawList2D
             rc.Textures[0] = tex;
             rc.Samplers[0] = new(rc.PreferredFilterLevel, WrapMode.Repeat, WrapMode.Repeat);
             rc.Shader = ren.ImgShader;
-            rc.BlendMode = call.BlendMode;
+            var mode = call.BlendMode;
+            int modeSrc = (mode >> 8) & 0xFF;
+            int modeDst = mode & 0xFF;
+            if (modeSrc > 11 || modeDst > 11 || ((modeSrc == 0) != (modeDst == 0)))
+            {
+                if (invalidBlendLogged < 10)
+                {
+                    invalidBlendLogged++;
+                    FLLog.Warning("DrawList", $"Invalid blend mode 0x{mode:X4} (src={modeSrc}, dst={modeDst}), using Normal");
+                }
+                mode = BlendMode.Normal;
+            }
+            rc.BlendMode = mode;
             var swizzle = tex.Format != SurfaceFormat.R8 ? 1 : 0;
             ren.ImgShader.SetUniformBlock(3, ref swizzle);
             vbo.VertexBuffer?.Draw(PrimitiveTypes.TriangleList, call.BaseVertex, call.StartIndex, call.PrimitiveCount);

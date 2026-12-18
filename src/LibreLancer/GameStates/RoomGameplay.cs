@@ -1533,7 +1533,7 @@ namespace LibreLancer
                 scene.Draw(delta, Game.RenderContext.CurrentViewport.Width, Game.RenderContext.CurrentViewport.Height);
 
                 diagRoomFrames++;
-                if (diagRoomFrames == 20)
+                if (diagRoomFrames == 120)
                     Game.DiagShot("diag_room", 2);
 
                 if (letterboxAmount > 0)
