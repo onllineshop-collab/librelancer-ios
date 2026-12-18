@@ -173,31 +173,39 @@ internal static unsafe class Al
     }
 
 
-    private static void HandleBufferDataError(uint bid, int format, int size, int freq, int error)
+    private static int bufferErrorCount;
+    private static int alErrorCount;
+
+    private static bool HandleBufferDataError(uint bid, int format, int size, int freq, int error)
     {
         if (error == Al.AL_NO_ERROR)
-            return;
+            return true;
         var str = $"alBufferData({bid}, {format}, void*, {size}, {freq}) - {GetString(error)}";
 #if __IOS__
-        FLLog.Warning("Audio", str);
+        var n = System.Threading.Interlocked.Increment(ref bufferErrorCount);
+        if (n <= 12)
+            FLLog.Warning("Audio", str);
+        else if ((n & 1023) == 0)
+            FLLog.Warning("Audio", $"{str} ({n} AL buffer errors so far)");
+        return false;
 #else
         throw new InvalidOperationException(str);
 #endif
     }
 
-    public static unsafe void BufferData(uint bid, int format, IntPtr buffer, int size, int freq)
+    public static unsafe bool BufferData(uint bid, int format, IntPtr buffer, int size, int freq)
     {
         Native.alBufferData(bid, format, buffer, size, freq);
-        HandleBufferDataError(bid, format, size, freq, Native.alGetError());
+        return HandleBufferDataError(bid, format, size, freq, Native.alGetError());
     }
 
-    public static unsafe void BufferData(uint bid, int format, byte[] buffer, int size, int freq)
+    public static unsafe bool BufferData(uint bid, int format, byte[] buffer, int size, int freq)
     {
         fixed(byte* ptr = buffer)
         {
             Native.alBufferData(bid, format, (IntPtr)ptr, size, freq);
         }
-        HandleBufferDataError(bid, format, size, freq, Native.alGetError());
+        return HandleBufferDataError(bid, format, size, freq, Native.alGetError());
     }
 
     public static void alGetSourcei(uint sid, int param, out int value)
@@ -263,7 +271,11 @@ internal static unsafe class Al
         {
 #if __IOS__
             // Apple's OpenAL implementation is stricter than OpenAL Soft; never kill the audio thread over it.
-            FLLog.Warning("Audio", $"AL ERROR {error}: {GetString(error)} {context}");
+            var n = System.Threading.Interlocked.Increment(ref alErrorCount);
+            if (n <= 12)
+                FLLog.Warning("Audio", $"AL ERROR {error}: {GetString(error)} {context}");
+            else if ((n & 1023) == 0)
+                FLLog.Warning("Audio", $"AL ERROR {error}: {GetString(error)} {context} ({n} total)");
 #else
             throw new Exception($"AL ERROR {error}: {GetString(error)} {context}");
 #endif

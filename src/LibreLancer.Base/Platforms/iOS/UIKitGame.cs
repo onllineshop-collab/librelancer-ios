@@ -83,6 +83,12 @@ internal sealed class UIKitGame : IGame
     private double autoTestLogTimer;
     private double autoTestShotTimer;
     private int autoTestShotIndex;
+    private int profFrames;
+    private double profWall;
+    private double profUpdate;
+    private double profDraw;
+    private double profPresent;
+    private double profMaxFrame;
 
     // Touch gesture state (game thread only)
     private struct TouchState
@@ -575,14 +581,16 @@ internal sealed class UIKitGame : IGame
             }
             RenderContext.BeginFrame();
 
-            totalTime = clock.Elapsed.TotalSeconds;
+            double profStart = clock.Elapsed.TotalSeconds;
+            totalTime = profStart;
             loop.OnUpdate(elapsed);
             if (!running)
                 break;
+            double profAfterUpdate = clock.Elapsed.TotalSeconds;
             loop.OnDraw(elapsed);
             RenderContext.EndFrame();
 
-            var tk = clock.Elapsed.TotalSeconds - totalTime;
+            var tk = profAfterUpdate - profStart;
             frameTime = CalcAverageTime(tk);
             if (screenshotRequested)
             {
@@ -594,18 +602,31 @@ internal sealed class UIKitGame : IGame
             {
                 RenderContext.Backend.SwapWindow(IntPtr.Zero, isVsync, IsFullScreen);
             }
+            double profAfterDraw = clock.Elapsed.TotalSeconds;
             Present();
+            double profEnd = clock.Elapsed.TotalSeconds;
 
             if (UIKitHost.AutoTest)
             {
+                profFrames++;
+                profWall += profEnd - profStart;
+                profUpdate += (profAfterUpdate - profStart) * 1000.0;
+                profDraw += (profAfterDraw - profAfterUpdate) * 1000.0;
+                profPresent += (profEnd - profAfterDraw) * 1000.0;
+                var frameMs = (profEnd - profStart) * 1000.0;
+                if (frameMs > profMaxFrame) profMaxFrame = frameMs;
                 autoTestLogTimer += elapsed;
                 autoTestShotTimer += elapsed;
                 if (autoTestLogTimer >= 2.0)
                 {
                     autoTestLogTimer = 0;
-                    FLLog.Info("AutoTest", $"fps={RenderFrequency:F1} frameMs={FrameTime * 1000.0:F1} t={clock.Elapsed.TotalSeconds:F1}s");
+                    double n = Math.Max(profFrames, 1);
+                    double wall = Math.Max(profWall, 1e-6);
+                    FLLog.Info("AutoTest", $"fps={n / wall:F1} frameMs={wall * 1000.0 / n:F1} upd={profUpdate / n:F1} draw={profDraw / n:F1} pres={profPresent / n:F1} maxFrame={profMaxFrame:F0} t={clock.Elapsed.TotalSeconds:F1}s");
+                    profFrames = 0;
+                    profWall = profUpdate = profDraw = profPresent = profMaxFrame = 0;
                 }
-                if (autoTestShotTimer >= 5.0 && autoTestShotIndex < 30)
+                if (UIKitHost.AutoShots && autoTestShotTimer >= 5.0 && autoTestShotIndex < 30)
                 {
                     autoTestShotTimer = 0;
                     try

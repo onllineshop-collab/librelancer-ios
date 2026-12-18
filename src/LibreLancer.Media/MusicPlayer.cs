@@ -24,7 +24,6 @@ public class MusicPlayer
         set { _volume = value; }
     }
 
-    internal Queue<uint> Buffers = new Queue<uint>();
     private uint[] sources = [];
 
     private int sourceIdx = 0;
@@ -50,10 +49,6 @@ public class MusicPlayer
     {
         inited = true;
         this.sources = sources;
-        for (int i = 0; i < 24; i++)
-        {
-            Buffers.Enqueue(Al.GenBuffer());
-        }
     }
 
 

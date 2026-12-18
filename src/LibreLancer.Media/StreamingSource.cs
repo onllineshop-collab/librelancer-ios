@@ -1,6 +1,6 @@
 ﻿// MIT License - Copyright (c) Callum McGing
 // This file is subject to the terms and conditions defined in
-// LICENSE, which is part of this source code package
+// LICENSE, which is part of this source code package.
 
 using System;
 using System.Buffers;
@@ -40,6 +40,22 @@ internal class StreamingSource : IDisposable
         this.info = info;
     }
 
+    // Apple's OpenAL rejects alBufferData with AL_INVALID_OPERATION if a buffer name is still
+    // attached to any source (even if it was dequeued by us).  A shared pool therefore ends up
+    // re-issuing attached names and the stream stalls forever.  Generate a fresh buffer for
+    // every chunk and delete it once it has been played; buffer creation is cheap compared to
+    // decoding a chunk.
+    private static uint CreateBuffer(byte[] data, int length, int format, int frequency)
+    {
+        var b = Al.GenBuffer();
+        if (!Al.BufferData(b, format, data, length, frequency))
+        {
+            Al.alDeleteBuffers(1, ref b);
+            return 0;
+        }
+        return b;
+    }
+
     public void Begin(bool looping)
     {
         CheckDisposed();
@@ -48,29 +64,32 @@ internal class StreamingSource : IDisposable
         {
             Cleanup();
         }
+        else
+        {
+            DrainSource();
+        }
         dataleft = true;
         playing = true;
         var bytes = ArrayPool<byte>.Shared.Rent(POOL_BUFFER_SIZE);
         for (int i = 0; i < 8; i++) {
-            var b = manager.Buffers.Dequeue();
             int read = Read(bytes, sound.Data);
-            if (read != 0)
+            if (read == 0)
             {
-                try
+                if (looping)
                 {
-                    Al.BufferData(b, sound.Format, bytes, read, sound.Frequency);
+                    sound.Data.Seek(0, SeekOrigin.Begin);
+                    read = Read(bytes, sound.Data);
                 }
-                catch (Exception)
-                {
-                    FLLog.Error("AL", $"Error in source {info}");
-                    throw;
-                }
-                Al.alSourceQueueBuffers(ID, 1, ref b);
+                if (read == 0)
+                    break;
             }
-            else
+            var b = CreateBuffer(bytes, read, sound.Format, sound.Frequency);
+            if (b == 0)
             {
-                manager.Buffers.Enqueue(b);
+                FLLog.Warning("Audio", $"Source {info}: skipping chunk after AL buffer error");
+                break;
             }
+            Al.alSourceQueueBuffers(ID, 1, ref b);
             if (read < POOL_BUFFER_SIZE)
             {
                 if (!looping)
@@ -107,6 +126,12 @@ internal class StreamingSource : IDisposable
         return read;
     }
 
+    private static void DeleteBuffer(uint buf)
+    {
+        if (buf != 0)
+            Al.alDeleteBuffers(1, ref buf);
+    }
+
     public bool Update()
     {
         bool hadData = dataleft;
@@ -121,25 +146,26 @@ internal class StreamingSource : IDisposable
                 uint buf = 0;
                 Al.alSourceUnqueueBuffers(ID, 1, ref buf);
                 int read = Read(bytes, sound.Data);
+                if (read == 0 && looping)
+                {
+                    sound.Data.Seek(0, SeekOrigin.Begin);
+                    read = Read(bytes, sound.Data);
+                }
                 if (read != 0)
                 {
-                    try
+                    // The old chunk is finished: delete it before creating a new buffer.
+                    DeleteBuffer(buf);
+                    var b = CreateBuffer(bytes, read, sound.Format, sound.Frequency);
+                    if (b == 0)
                     {
-                        Al.BufferData(buf, sound.Format, bytes, read, sound.Frequency);
+                        FLLog.Warning("Audio", $"Source {info}: chunk dropped after AL buffer error");
+                        dataleft = false;
+                        break;
                     }
-                    catch (Exception)
-                    {
-                        FLLog.Error("AL", $"Error in source {info}");
-                        throw;
-                    }
-                    Al.alSourceQueueBuffers(ID, 1, ref buf);
+                    Al.alSourceQueueBuffers(ID, 1, ref b);
                     if (read < POOL_BUFFER_SIZE)
                     {
-                        if (looping)
-                        {
-                            sound.Data.Seek(0, SeekOrigin.Begin);
-                        }
-                        else
+                        if (!looping)
                         {
                             dataleft = false;
                         }
@@ -147,19 +173,9 @@ internal class StreamingSource : IDisposable
                 }
                 else
                 {
-                    if (looping)
-                    {
-                        sound.Data.Seek(0, SeekOrigin.Begin);
-                        read = sound.Data.Read(bytes, 0, POOL_BUFFER_SIZE);
-                        Al.BufferData(buf, sound.Format, bytes, read, sound.Frequency);
-                        Al.alSourceQueueBuffers(ID, 1, ref buf);
-                    }
-                    else
-                    {
-                        dataleft = false;
-                        manager.Buffers.Enqueue(buf);
-                        break;
-                    }
+                    DeleteBuffer(buf);
+                    dataleft = false;
+                    break;
                 }
             }
             ArrayPool<byte>.Shared.Return(bytes);
@@ -169,7 +185,7 @@ internal class StreamingSource : IDisposable
         Al.alGetSourcei(ID, Al.AL_SOURCE_STATE, out val);
         if (val != Al.AL_PLAYING && val != Al.AL_PAUSED)
         {
-            if (hadData)
+            if (hadData && dataleft)
             {
                 FLLog.Warning("Audio", "Buffer underrun");
                 Al.alSourcePlay(ID);
@@ -183,21 +199,25 @@ internal class StreamingSource : IDisposable
         return true;
     }
 
-    private void Cleanup()
+    // Remove any buffers still attached to this source, regardless of state.  Used both on
+    // cleanup and before starting a new stream on a recycled source id.
+    private void DrainSource()
     {
-        playing = false;
         Al.alSourceStopv(1, ref ID);
-        // After stopping, all remaining queued buffers must be detached from the source,
-        // otherwise reusing them makes alBufferData fail with AL_INVALID_OPERATION on Apple's OpenAL.
         int queued = 0;
         Al.alGetSourcei(ID, Al.AL_BUFFERS_QUEUED, out queued);
         for (int i = 0; i < queued; i++)
         {
             uint buf = 0;
             Al.alSourceUnqueueBuffers(ID, 1, ref buf);
-            if (buf != 0)
-                manager.Buffers.Enqueue(buf);
+            DeleteBuffer(buf);
         }
+    }
+
+    private void Cleanup()
+    {
+        playing = false;
+        DrainSource();
         sound.Data.Seek(0, SeekOrigin.Begin);
     }
 

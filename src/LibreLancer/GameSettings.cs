@@ -43,7 +43,14 @@ namespace LibreLancer
         public bool PerPixelLighting = true;
 
         float IRendererSettings.LodMultiplier => LodMultiplier;
+#if __IOS__
+        // The per-pixel light loop (up to 9 lights with pow/normalize per fragment) is far too
+        // expensive for the A7 GPU in station close-ups and cutscenes. Vertex lighting keeps
+        // the scene smooth; room/cutscene renderers already use it anyway.
+        bool IRendererSettings.PerPixelLighting => false;
+#else
         bool IRendererSettings.PerPixelLighting => PerPixelLighting;
+#endif
 
         int IRendererSettings.SelectedAnisotropy => Anisotropy;
         TextureFiltering IRendererSettings.SelectedFiltering =>
@@ -121,6 +128,13 @@ namespace LibreLancer
 
         public void Validate()
         {
+#if __IOS__
+            if (PerPixelLighting)
+            {
+                PerPixelLighting = false;
+                FLLog.Info("Config", "Per-pixel lighting disabled on iOS, using vertex lighting");
+            }
+#endif
             var mode = (AntialiasMode)Antialias;
             if (mode > RenderContext.MaxAntialias)
             {
