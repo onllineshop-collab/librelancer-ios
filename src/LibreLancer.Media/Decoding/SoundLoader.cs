@@ -187,15 +187,27 @@ public unsafe class AudioDecoder : Stream
         return GCHandle.FromIntPtr(stream->userData).Target as AudioDecoder;
     }
 
+#if __IOS__
+    [ObjCRuntime.MonoPInvokeCallback(typeof(ReadFn))]
+#endif
     private static IntPtr StaticStreamRead(byte* buffer, IntPtr size, ld_stream* stream)
         => FromStream(stream)?.StreamRead(buffer, size, stream) ?? IntPtr.Zero;
 
+#if __IOS__
+    [ObjCRuntime.MonoPInvokeCallback(typeof(SeekFn))]
+#endif
     private static int StaticStreamSeek(ld_stream* stream, int offset, LdSeek seek)
         => FromStream(stream)?.StreamSeek(stream, offset, seek) ?? 0;
 
+#if __IOS__
+    [ObjCRuntime.MonoPInvokeCallback(typeof(TellFn))]
+#endif
     private static int StaticStreamTell(ld_stream* stream)
         => FromStream(stream)?.StreamTell(stream) ?? 0;
 
+#if __IOS__
+    [ObjCRuntime.MonoPInvokeCallback(typeof(CloseFn))]
+#endif
     private static void StaticStreamClose(ld_stream* stream)
         => FromStream(stream)?.StreamClose(stream);
 

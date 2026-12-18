@@ -175,6 +175,9 @@ internal static unsafe partial class GL
 
     private static GlDebugProcKHR DebugCallback = DebugCallbackHandler;
 
+#if __IOS__
+    [ObjCRuntime.MonoPInvokeCallback(typeof(GlDebugProcKHR))]
+#endif
     private static void DebugCallbackHandler(int source, int type, uint id, int severity, int length, IntPtr message,
         IntPtr userparam)
     {
