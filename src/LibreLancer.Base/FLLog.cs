@@ -93,10 +93,6 @@ public static class FLLog
                     }
                     else
                         Console.WriteLine(q.Value);
-                    lock (spewLock)
-                    {
-                        spewFile?.WriteLine(q.Value);
-                    }
                 }
             })
         {
@@ -130,6 +126,11 @@ public static class FLLog
 
     private static void NonblockWrite(ConsoleColor color, string message,LogSeverity severity)
     {
+        // Write the spew file synchronously so lines are not lost if the process exits abruptly.
+        lock (spewLock)
+        {
+            spewFile?.WriteLine(message);
+        }
         m_Queue.Add(new NonblockingWrite() { Color = color, Value = message, Severity = severity });
     }
 

@@ -213,17 +213,22 @@ public class RenderContext
     internal RenderContext (IRenderContext impl)
     {
         this.impl = impl;
+        FLLog.Info("Render", "RenderContext: begin");
         PreferredFilterLevel = TextureFiltering.Trilinear;
         Renderer2D = new Renderer2D(this);
+        FLLog.Info("Render", "RenderContext: Renderer2D ready");
         Textures = new(this, false);
         Samplers = new(this, false);
         VertexTextures = new(this, true);
         VertexSamplers = new(this, true);
         SetIdentityCamera();
+        FLLog.Info("Render", "RenderContext: shaders FSTint");
         tintShader = ShaderBundle.FromResource<RenderContext>(this, "FSTint.bin").Get(0);
+        FLLog.Info("Render", "RenderContext: shaders SMAA");
         SMAAEdgeDetection = ShaderBundle.FromResource<RenderContext>(this, "SMAAEdgeDetection.bin");
         SMAABlendingWeightCalculation = ShaderBundle.FromResource<RenderContext>(this, "SMAABlendingWeightCalculation.bin");
         SMAANeighborhoodBlending = ShaderBundle.FromResource<RenderContext>(this, "SMAANeighborhoodBlending.bin");
+        FLLog.Info("Render", "RenderContext: SMAA textures");
         using (var stream = typeof(RenderContext).Assembly.GetManifestResourceStream("LibreLancer.Shaders.AreaTexDX10.dds")!)
         {
             SMAAAreaTex = (Texture2D)ImageLib.DDS.FromStream(this, stream);
@@ -233,6 +238,7 @@ public class RenderContext
             SMAASearchTex = (Texture2D)ImageLib.DDS.FromStream(this, stream);
         }
 
+        FLLog.Info("Render", "RenderContext: FullScreenTriangle");
         FullScreenTriangle = new VertexBuffer(this, typeof(VertexPositionTexture), 3);
         FullScreenTriangle.SetData(new VertexPositionTexture[]
         {
@@ -240,6 +246,7 @@ public class RenderContext
             new(new(-1f, 3f, 0f), new(0f, -1f)),
             new(new(3f, -1f, 0f), new(2f, 1f))
         }, SetOption.Keep);
+        FLLog.Info("Render", "RenderContext: done");
     }
 
     public Rectangle CurrentViewport => impl.Viewport;

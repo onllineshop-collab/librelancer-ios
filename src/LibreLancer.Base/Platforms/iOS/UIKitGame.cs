@@ -503,12 +503,15 @@ internal sealed class UIKitGame : IGame
         }
         Renderer = renderBackend.GetRenderer();
         FLLog.Info("Graphics", $"Renderer: {Renderer}");
+        FLLog.Info("iOS", "Creating RenderContext");
         RenderContext = new RenderContext(renderBackend);
         FLLog.Info("Graphics", $"Max Anisotropy: {RenderContext.MaxAnisotropy}");
         FLLog.Info("Graphics", $"Max AA: {RenderContext.MaxAntialias}");
 
         view.Game = this;
+        FLLog.Info("iOS", "Calling OnLoad");
         loop.OnLoad();
+        FLLog.Info("iOS", "OnLoad complete");
         UIKitHost.Overlay?.SetVisible(true);
 
         running = true;

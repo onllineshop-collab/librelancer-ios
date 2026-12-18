@@ -73,8 +73,26 @@ public class AppDelegate : UIApplicationDelegate
         }
         catch (Exception ex)
         {
+            WriteFatal("fatal.txt", ex);
             FLLog.Error("iOS", "Fatal: " + ex);
             ShowAlert("Librelancer crashed", ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    internal static void WriteFatal(string fileName, object ex)
+    {
+        try
+        {
+            var dir = Path.Combine(Home, "Library", "Application Support", "Librelancer");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, fileName),
+                $"[{DateTime.Now:HH:mm:ss}] {ex}\n");
+            Console.Error.WriteLine("[LibreLancer fatal] " + ex);
+            Console.Error.Flush();
+        }
+        catch
+        {
+            // best effort
         }
     }
 
@@ -126,6 +144,8 @@ public static class Program
 {
     private static void Main(string[] args)
     {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            AppDelegate.WriteFatal("unhandled.txt", e.ExceptionObject + (e.IsTerminating ? " (terminating)" : ""));
         UIApplication.Main(args, null, typeof(AppDelegate));
     }
 }
