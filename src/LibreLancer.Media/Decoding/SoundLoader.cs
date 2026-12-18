@@ -107,6 +107,7 @@ public unsafe class AudioDecoder : Stream
 
     private ld_stream* self;
     private ld_pcmstream* decoder;
+    private GCHandle selfHandle = default;
 
     private ReadFn selfRead;
     private SeekFn selfSeek;
@@ -180,15 +181,35 @@ public unsafe class AudioDecoder : Stream
         ld_stream_destroy(stream);
     }
 
+    private static AudioDecoder? FromStream(ld_stream* stream)
+    {
+        if (stream == null || stream->userData == IntPtr.Zero) return null;
+        return GCHandle.FromIntPtr(stream->userData).Target as AudioDecoder;
+    }
+
+    private static IntPtr StaticStreamRead(byte* buffer, IntPtr size, ld_stream* stream)
+        => FromStream(stream)?.StreamRead(buffer, size, stream) ?? IntPtr.Zero;
+
+    private static int StaticStreamSeek(ld_stream* stream, int offset, LdSeek seek)
+        => FromStream(stream)?.StreamSeek(stream, offset, seek) ?? 0;
+
+    private static int StaticStreamTell(ld_stream* stream)
+        => FromStream(stream)?.StreamTell(stream) ?? 0;
+
+    private static void StaticStreamClose(ld_stream* stream)
+        => FromStream(stream)?.StreamClose(stream);
+
     public AudioDecoder(Stream stream)
     {
         baseStream = stream;
         self = ld_stream_new();
+        selfHandle = GCHandle.Alloc(this);
+        self->userData = GCHandle.ToIntPtr(selfHandle);
 
-        selfRead = StreamRead;
-        selfSeek = StreamSeek;
-        selfTell = StreamTell;
-        selfClose = StreamClose;
+        selfRead = StaticStreamRead;
+        selfSeek = StaticStreamSeek;
+        selfTell = StaticStreamTell;
+        selfClose = StaticStreamClose;
         self->read = Marshal.GetFunctionPointerForDelegate(selfRead);
         self->seek = Marshal.GetFunctionPointerForDelegate(selfSeek);
         self->tell = Marshal.GetFunctionPointerForDelegate(selfTell);
@@ -269,6 +290,7 @@ public unsafe class AudioDecoder : Stream
         if (!_disposed)
         {
             ld_pcmstream_close(decoder);
+            if (selfHandle.IsAllocated) selfHandle.Free();
             csbuffer?.Dispose();
             _disposed = true;
         }

@@ -148,3 +148,75 @@ index d6b3814..957c29f 100644
          <Nullable>enable</Nullable>
          <Deterministic>true</Deterministic>
          <DeterministicSourcePaths>true</DeterministicSourcePaths>
+
+diff --git a/dotnet/BlurgText/Blurg.cs b/dotnet/BlurgText/Blurg.cs
+index 6cef5fc..3edeb9a 100644
+--- a/dotnet/BlurgText/Blurg.cs
++++ b/dotnet/BlurgText/Blurg.cs
+@@ -19,13 +19,17 @@ namespace BlurgText
+ 
+         private blurg_texture_allocate nativeAllocate;
+         private blurg_texture_update nativeUpdate;
+-        
++
++        [ThreadStatic]
++        private static Blurg? currentInstance;
++
+         Dictionary<IntPtr, BlurgFont> fontInstances = new Dictionary<IntPtr, BlurgFont>();
+-        
++
+         public Blurg(TextureAllocation textureAllocation, TextureUpdate textureUpdate)
+         {
+             this.textureAllocation = textureAllocation;
+             this.textureUpdate = textureUpdate;
++            currentInstance = this;
+             nativeAllocate = NativeAllocate;
+             nativeUpdate = NativeUpdate;
+             Handle = blurg_create(
+@@ -74,6 +78,7 @@ namespace BlurgText
+ 
+         public BlurgResult BuildString(BlurgFont font, float size, BlurgColor color, string text)
+         {
++            currentInstance = this;
+             fixed (char *p = text)
+             {
+                 blurg_result_t res;
+@@ -85,6 +90,7 @@ namespace BlurgText
+         
+         public Vector2 MeasureString(BlurgFont font, float size, string text)
+         {
++            currentInstance = this;
+             float w, h;
+             fixed (char* p = text)
+             {
+@@ -114,6 +120,7 @@ namespace BlurgText
+         
+         ResultOrSize FormattedTextCall(bool measure, bool cursor, ReadOnlySpan<BlurgFormattedText> text, float maxWidth)
+         {
++            currentInstance = this;
+             // Native blurgtext interprets 0 length as run strlen
+             // Work around lack of null terminator by using zero inited memory
+             ulong zero = 0;
+@@ -216,14 +223,18 @@ namespace BlurgText
+                 return new ResultOrSize() { Result = new BlurgResult(res) };
+         }
+         
+-        private unsafe void NativeAllocate(IntPtr texture, int width, int height)
++        private static unsafe void NativeAllocate(IntPtr texture, int width, int height)
+         {
+-            ((blurg_texture_t*)texture)->userdata = textureAllocation(width, height);
++            var self = currentInstance;
++            if (self == null) return;
++            ((blurg_texture_t*)texture)->userdata = self.textureAllocation(width, height);
+         }
+         
+-        private unsafe void NativeUpdate(IntPtr texture, IntPtr buffer, int x, int y, int width, int height)
++        private static unsafe void NativeUpdate(IntPtr texture, IntPtr buffer, int x, int y, int width, int height)
+         {
+-            textureUpdate(((blurg_texture_t*)texture)->userdata, buffer, x, y, width, height);
++            var self = currentInstance;
++            if (self == null) return;
++            self.textureUpdate(((blurg_texture_t*)texture)->userdata, buffer, x, y, width, height);
+         }
+         
+         private void ReleaseUnmanagedResources()
