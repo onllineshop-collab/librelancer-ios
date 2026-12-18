@@ -37,10 +37,10 @@ index edfbf28..0d917dd 100644
          -DDISABLE_FORCE_DEBUG_POSTFIX=ON
          -DCMAKE_POSITION_INDEPENDENT_CODE=ON
 diff --git a/dotnet/BlurgText/Blurg.cs b/dotnet/BlurgText/Blurg.cs
-index 6cef5fc..76b6a45 100644
+index 6cef5fc..a3bb85e 100644
 --- a/dotnet/BlurgText/Blurg.cs
 +++ b/dotnet/BlurgText/Blurg.cs
-@@ -19,19 +19,52 @@ namespace BlurgText
+@@ -19,13 +19,17 @@ namespace BlurgText
  
          private blurg_texture_allocate nativeAllocate;
          private blurg_texture_update nativeUpdate;
@@ -52,54 +52,15 @@ index 6cef5fc..76b6a45 100644
          Dictionary<IntPtr, BlurgFont> fontInstances = new Dictionary<IntPtr, BlurgFont>();
 -        
 +
-+#if __IOS__
-+        private static void IosLog(string message)
-+        {
-+            try
-+            {
-+                var home = Environment.GetEnvironmentVariable("HOME") ?? ".";
-+                var dir = System.IO.Path.Combine(home, "Library", "Application Support", "Librelancer");
-+                System.IO.Directory.CreateDirectory(dir);
-+                System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "blurg.log"),
-+                    $"[{DateTime.Now:HH:mm:ss.fff}] {message}\n");
-+            }
-+            catch
-+            {
-+                // ignored
-+            }
-+        }
-+#endif
-+
          public Blurg(TextureAllocation textureAllocation, TextureUpdate textureUpdate)
          {
-+#if __IOS__
-+            IosLog("ctor begin");
-+#endif
              this.textureAllocation = textureAllocation;
              this.textureUpdate = textureUpdate;
 +            currentInstance = this;
              nativeAllocate = NativeAllocate;
              nativeUpdate = NativeUpdate;
--            Handle = blurg_create(
--                Marshal.GetFunctionPointerForDelegate(nativeAllocate),
--                Marshal.GetFunctionPointerForDelegate(nativeUpdate)
--            );
-+#if __IOS__
-+            IosLog("getting function pointers");
-+#endif
-+            var allocPtr = Marshal.GetFunctionPointerForDelegate(nativeAllocate);
-+            var updatePtr = Marshal.GetFunctionPointerForDelegate(nativeUpdate);
-+#if __IOS__
-+            IosLog($"calling blurg_create alloc=0x{allocPtr.ToInt64():x} update=0x{updatePtr.ToInt64():x}");
-+#endif
-+            Handle = blurg_create(allocPtr, updatePtr);
-+#if __IOS__
-+            IosLog($"blurg_create handle=0x{Handle.ToInt64():x}");
-+#endif
-         }
- 
-         public bool EnableSystemFonts() => blurg_enable_system_fonts(Handle) != 0;
-@@ -74,6 +107,7 @@ namespace BlurgText
+             Handle = blurg_create(
+@@ -74,6 +78,7 @@ namespace BlurgText
  
          public BlurgResult BuildString(BlurgFont font, float size, BlurgColor color, string text)
          {
@@ -107,7 +68,7 @@ index 6cef5fc..76b6a45 100644
              fixed (char *p = text)
              {
                  blurg_result_t res;
-@@ -85,6 +119,7 @@ namespace BlurgText
+@@ -85,6 +90,7 @@ namespace BlurgText
          
          public Vector2 MeasureString(BlurgFont font, float size, string text)
          {
@@ -115,7 +76,7 @@ index 6cef5fc..76b6a45 100644
              float w, h;
              fixed (char* p = text)
              {
-@@ -114,6 +149,7 @@ namespace BlurgText
+@@ -114,6 +120,7 @@ namespace BlurgText
          
          ResultOrSize FormattedTextCall(bool measure, bool cursor, ReadOnlySpan<BlurgFormattedText> text, float maxWidth)
          {
@@ -123,7 +84,7 @@ index 6cef5fc..76b6a45 100644
              // Native blurgtext interprets 0 length as run strlen
              // Work around lack of null terminator by using zero inited memory
              ulong zero = 0;
-@@ -216,14 +252,56 @@ namespace BlurgText
+@@ -216,14 +223,24 @@ namespace BlurgText
                  return new ResultOrSize() { Result = new BlurgResult(res) };
          }
          
@@ -134,25 +95,9 @@ index 6cef5fc..76b6a45 100644
 +        private static unsafe void NativeAllocate(IntPtr texture, int width, int height)
          {
 -            ((blurg_texture_t*)texture)->userdata = textureAllocation(width, height);
-+#if __IOS__
-+            IosLog($"NativeAllocate enter tex=0x{texture.ToInt64():x} {width}x{height} self={(currentInstance != null)}");
-+#endif
 +            var self = currentInstance;
 +            if (self == null) return;
-+            try
-+            {
-+                ((blurg_texture_t*)texture)->userdata = self.textureAllocation(width, height);
-+            }
-+            catch (Exception ex)
-+            {
-+#if __IOS__
-+                IosLog("NativeAllocate EXCEPTION: " + ex);
-+#endif
-+                throw;
-+            }
-+#if __IOS__
-+            IosLog("NativeAllocate done");
-+#endif
++            ((blurg_texture_t*)texture)->userdata = self.textureAllocation(width, height);
          }
          
 -        private unsafe void NativeUpdate(IntPtr texture, IntPtr buffer, int x, int y, int width, int height)
@@ -162,25 +107,9 @@ index 6cef5fc..76b6a45 100644
 +        private static unsafe void NativeUpdate(IntPtr texture, IntPtr buffer, int x, int y, int width, int height)
          {
 -            textureUpdate(((blurg_texture_t*)texture)->userdata, buffer, x, y, width, height);
-+#if __IOS__
-+            IosLog($"NativeUpdate enter tex=0x{texture.ToInt64():x} {x},{y} {width}x{height} self={(currentInstance != null)}");
-+#endif
 +            var self = currentInstance;
 +            if (self == null) return;
-+            try
-+            {
-+                self.textureUpdate(((blurg_texture_t*)texture)->userdata, buffer, x, y, width, height);
-+            }
-+            catch (Exception ex)
-+            {
-+#if __IOS__
-+                IosLog("NativeUpdate EXCEPTION: " + ex);
-+#endif
-+                throw;
-+            }
-+#if __IOS__
-+            IosLog("NativeUpdate done");
-+#endif
++            self.textureUpdate(((blurg_texture_t*)texture)->userdata, buffer, x, y, width, height);
          }
          
          private void ReleaseUnmanagedResources()

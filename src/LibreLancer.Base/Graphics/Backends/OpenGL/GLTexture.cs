@@ -57,7 +57,7 @@ internal abstract class GLTexture : ITexture
             fixed (byte* iptr = input)
             fixed (byte* optr = swizzled)
             {
-                var n = w * h;
+                var n = Math.Min(w * h, input.Length / 4);
                 for (var i = 0; i < n; i++)
                 {
                     optr[i * 4 + 0] = iptr[i * 4 + 2];
@@ -80,7 +80,8 @@ internal abstract class GLTexture : ITexture
         {
             var us = (ushort*) iptr;
             var os = (ushort*) optr;
-            for(var i = 0; i < w * h; i++)
+            var n = Math.Min(w * h, input.Length / 2);
+            for(var i = 0; i < n; i++)
             {
                 var p = us[i];
                 var a = (p >> 15) & 0x01;

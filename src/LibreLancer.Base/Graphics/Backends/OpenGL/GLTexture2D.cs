@@ -223,7 +223,16 @@ internal sealed class GLTexture2D : GLTexture, ITexture2D
     {
         BindForModify(0);
         GetMipSize (level, Width, Height, out int w, out int h);
-        data = ConvertData(data, w, h); //Bgra5551 handling
+        int x = 0;
+        int y = 0;
+        if (rect.HasValue)
+        {
+            x = rect.Value.X;
+            y = rect.Value.Y;
+            w = rect.Value.Width;
+            h = rect.Value.Height;
+        }
+        data = ConvertData(data, w, h); //Bgra5551/swizzle handling uses the updated region size
         if(Format == SurfaceFormat.R8)
             GL.PixelStorei(GL.GL_UNPACK_ALIGNMENT, 1);
         if (glFormat == GL.GL_NUM_COMPRESSED_TEXTURE_FORMATS)
@@ -236,14 +245,8 @@ internal sealed class GLTexture2D : GLTexture, ITexture2D
         }
         else
         {
-            int x = 0;
-            int y = 0;
             if (rect.HasValue)
             {
-                x = rect.Value.X;
-                y = rect.Value.Y;
-                w = rect.Value.Width;
-                h = rect.Value.Height;
                 fixed (byte* ptr = data)
                 {
                     GL.TexSubImage2D (GL.GL_TEXTURE_2D, level, x, y, w, h, glFormat, glType,
