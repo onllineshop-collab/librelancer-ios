@@ -275,7 +275,7 @@ namespace LibreLancer.Render
                     // hundreds of small detail parts that each cost a full draw call on the A7.
                     var dist = Vector3.Distance(center, camera.Position);
                     var projY = Math.Abs(camera.Projection.M22) * (sysr.Game.Height * 0.5f);
-                    if (part.Mesh.Radius * projY < 1.6f * dist)
+                    if (part.Mesh.Radius * projY < 3.0f * dist)
                     {
                         continue;
                     }

@@ -472,6 +472,13 @@ namespace LibreLancer.Interface
                 return;
             }
 
+            // Hidden HUD during cutscenes: nothing to render unless a modal is open.
+            if (!Visible && modals.Count == 0)
+            {
+                textFocusWidget = null;
+                return;
+            }
+
             if (game != null && game.Mouse.Wheel != 0)
             {
                 OnMouseWheel(game.Mouse.Wheel);

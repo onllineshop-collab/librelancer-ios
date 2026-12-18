@@ -19,7 +19,7 @@
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
     <MtouchLink>SdkOnly</MtouchLink>
-    <MtouchUseLlvm>false</MtouchUseLlvm>
+    <MtouchUseLlvm>true</MtouchUseLlvm>
     <MtouchFastDev>false</MtouchFastDev>
     <Optimize>true</Optimize>
     <CodesignKey Condition="'$(CodesignKey)' == ''">Apple Development</CodesignKey>

@@ -94,9 +94,19 @@ namespace LibreLancer.Thn.Events
 
                 case TargetTypes.Part when !string.IsNullOrEmpty(TargetPart):
                 {
-                    if (objB.Object?.Model?.RigidModel.Parts == null)
+                    if (objB.Object?.RenderComponent is CharacterRenderer ch && !string.IsNullOrEmpty(TargetPart))
                     {
-                        FLLog.Error("Thn", "Could not get parts on " + objB.Name);
+                        // DFM characters have no RigidModel parts. Scripts often attach props to a
+                        // bone/hardpoint on a character; try skeleton hardpoints first.
+                        hardpoint = GetHardpoint(objB.Object, TargetPart);
+                        if (hardpoint == null)
+                        {
+                            FLLog.Error("Thn", $"Could not get character part {TargetPart} on {objB.Name} ({Targets[0]} -> {Targets[1]}, flags={Flags})");
+                        }
+                    }
+                    else if (objB.Object?.Model?.RigidModel.Parts == null)
+                    {
+                        FLLog.Error("Thn", $"Could not get parts on {objB.Name} (part={TargetPart}, {Targets[0]} -> {Targets[1]}, flags={Flags})");
                     }
                     else
                     {
