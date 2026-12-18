@@ -1394,7 +1394,21 @@ namespace LibreLancer
             if (hasLandingAnimation && state == ScriptState.Enter && sc != null)
                 locationAnnouncementDelay = Math.Max(0, sc.Duration - 8);
             scene!.BeginScene(Scripts(sceneScripts, [sc]));
-            PopulateRoomNpcs();
+            if (sc == null)
+            {
+                PopulateRoomNpcs();
+            }
+            else
+            {
+                // Cutscenes already spawn their own story actors (e.g. Juni/diplomat at the
+                // bar table). Spawning random base NPCs on the same spot markers makes two
+                // characters overlap / pass through each other at the table.
+                baseNpcObjects.Clear();
+                baseNpcData.Clear();
+                baseNpcRumors.Clear();
+                baseNpcBribes.Clear();
+            }
+
             string[] ships = [];
 
             if (session.Ships != null)
