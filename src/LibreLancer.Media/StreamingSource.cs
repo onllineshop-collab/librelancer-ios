@@ -187,13 +187,16 @@ internal class StreamingSource : IDisposable
     {
         playing = false;
         Al.alSourceStopv(1, ref ID);
-        int p = 0;
-        Al.alGetSourcei(ID, Al.AL_BUFFERS_PROCESSED, out p);
-        for (int i = 0; i < p; i++)
+        // After stopping, all remaining queued buffers must be detached from the source,
+        // otherwise reusing them makes alBufferData fail with AL_INVALID_OPERATION on Apple's OpenAL.
+        int queued = 0;
+        Al.alGetSourcei(ID, Al.AL_BUFFERS_QUEUED, out queued);
+        for (int i = 0; i < queued; i++)
         {
             uint buf = 0;
             Al.alSourceUnqueueBuffers(ID, 1, ref buf);
-            manager.Buffers.Enqueue(buf);
+            if (buf != 0)
+                manager.Buffers.Enqueue(buf);
         }
         sound.Data.Seek(0, SeekOrigin.Begin);
     }

@@ -173,15 +173,22 @@ internal static unsafe class Al
     }
 
 
+    private static void HandleBufferDataError(uint bid, int format, int size, int freq, int error)
+    {
+        if (error == Al.AL_NO_ERROR)
+            return;
+        var str = $"alBufferData({bid}, {format}, void*, {size}, {freq}) - {GetString(error)}";
+#if __IOS__
+        FLLog.Warning("Audio", str);
+#else
+        throw new InvalidOperationException(str);
+#endif
+    }
+
     public static unsafe void BufferData(uint bid, int format, IntPtr buffer, int size, int freq)
     {
         Native.alBufferData(bid, format, buffer, size, freq);
-        int error;
-        if ((error = Native.alGetError()) != Al.AL_NO_ERROR)
-        {
-            var str = $"alBufferData({bid}, {format}, void*, {size}, {freq}) - {GetString(error)}";
-            throw new InvalidOperationException(str);
-        }
+        HandleBufferDataError(bid, format, size, freq, Native.alGetError());
     }
 
     public static unsafe void BufferData(uint bid, int format, byte[] buffer, int size, int freq)
@@ -190,12 +197,7 @@ internal static unsafe class Al
         {
             Native.alBufferData(bid, format, (IntPtr)ptr, size, freq);
         }
-        int error;
-        if ((error = Native.alGetError()) != Al.AL_NO_ERROR)
-        {
-            var str = $"alBufferData({bid}, {format}, void*, {size}, {freq}) - {GetString(error)}";
-            throw new InvalidOperationException(str);
-        }
+        HandleBufferDataError(bid, format, size, freq, Native.alGetError());
     }
 
     public static void alGetSourcei(uint sid, int param, out int value)
