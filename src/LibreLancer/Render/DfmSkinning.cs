@@ -139,6 +139,15 @@ namespace LibreLancer.Render
             UpdateBounds();
         }
 
+        /// <summary>Recomputes the skinning bounds from the current per-bone bounding boxes.</summary>
+        public void RefreshBounds() => UpdateBounds();
+
+        /// <summary>Updates a single bone subtree and its cached world transform without touching other bones.</summary>
+        public void UpdateBoneSubtree(BoneInstance bone)
+        {
+            bone.Update(bone.Parent?.LocalTransform ?? Transform3D.Identity);
+        }
+
         public void SetBoneData(StorageBuffer bonesBuffer, ref int offset, ref int lastSet,
             Transform3D? connectionBone = null)
         {

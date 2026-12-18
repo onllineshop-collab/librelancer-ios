@@ -539,6 +539,16 @@ namespace LibreLancer.Render
             foreach (var item in active)
                 SolveIK(item.Req, item.End, item.Layer);
 
+            if (active.Count > 0)
+            {
+                // Subtree updates already refreshed LocalTransforms and BoneMatrices;
+                // just refresh cached skin bounds before the skeleton bounds are rebuilt.
+                BodySkinning.RefreshBounds();
+                HeadSkinning?.RefreshBounds();
+                LeftHandSkinning?.RefreshBounds();
+                RightHandSkinning?.RefreshBounds();
+            }
+
             ikAppliedLastFrame = active.Count > 0;
         }
 
@@ -612,7 +622,11 @@ namespace LibreLancer.Render
                 var qBaseLocal = Quaternion.Concatenate(bone.OriginalRotation, bone.Rotation);
                 var qIK = Quaternion.Concatenate(Quaternion.Inverse(qBaseLocal), qLocalDesired);
                 bone.IKRotation = Quaternion.Normalize(qIK);
-                UpdateBoneTransforms();
+                // Update only this bone's subtree instead of the whole character skeleton.
+                bone.Update(bone.Parent?.LocalTransform ?? Transform3D.Identity);
+                HeadConnection?.Update();
+                LeftHandConnection?.Update();
+                RightHandConnection?.Update();
             }
         }
 
