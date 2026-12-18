@@ -27,7 +27,7 @@ public struct RayQuery
 
 static class BatchedRaycastQuery
 {
-    struct RayHit
+    internal struct RayHit
     {
         public float T;
         public CollidableReference Collidable;
