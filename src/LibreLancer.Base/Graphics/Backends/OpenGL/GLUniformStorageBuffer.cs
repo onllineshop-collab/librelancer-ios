@@ -1,6 +1,6 @@
 // MIT License - Copyright (c) Callum McGing
 // This file is subject to the terms and conditions defined in
-// LICENSE, which is part of this source code package
+// LICENSE, which is part of this source code package.
 
 using System;
 
@@ -8,13 +8,20 @@ namespace LibreLancer.Graphics.Backends.OpenGL;
 
 internal sealed class GLUniformStorageBuffer : GLAbstractStorage, IStorageBuffer
 {
+    // Mapping a UBO that pending draw calls still reference makes PowerVR's GLES driver wait for
+    // the GPU (serialising CPU submission with rendering).  Instead of mapping the same backing
+    // store every frame, rotate through several GL buffers.
+    private const int RING_SIZE = 4;
+
     private int stride;
     private int size;
     private int alignment;
     private IntPtr mapping;
     private GLRenderContext ctx;
+    private readonly uint[] ids = new uint[RING_SIZE];
+    private int current = RING_SIZE - 1;
 
-    public uint ID;
+    public uint ID => ids[current];
 
     public GLUniformStorageBuffer(int size, int stride, GLRenderContext ctx) : base(ctx)
     {
@@ -22,9 +29,12 @@ internal sealed class GLUniformStorageBuffer : GLAbstractStorage, IStorageBuffer
         this.size = size;
         this.ctx = ctx;
 
-        ID = GL.GenBuffer();
-        GLBind.UniformBuffer(ID);
-        GL.BufferData(GL.GL_UNIFORM_BUFFER, new IntPtr(size * stride), IntPtr.Zero, GL.GL_DYNAMIC_DRAW);
+        for (int i = 0; i < RING_SIZE; i++)
+        {
+            ids[i] = GL.GenBuffer();
+            GLBind.UniformBuffer(ids[i]);
+            GL.BufferData(GL.GL_UNIFORM_BUFFER, new IntPtr(size * stride), IntPtr.Zero, GL.GL_DYNAMIC_DRAW);
+        }
 
         GL.GetIntegerv(GL.GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, out alignment);
     }
@@ -42,7 +52,7 @@ internal sealed class GLUniformStorageBuffer : GLAbstractStorage, IStorageBuffer
 
     public override void BindCurrent(int index, IntPtr start, IntPtr length)
     {
-        GL.BindBufferRange(GL.GL_UNIFORM_BUFFER, (uint) index,ID, start, length);
+        GL.BindBufferRange(GL.GL_UNIFORM_BUFFER, (uint) index, ID, start, length);
     }
 
     public void BindTo(int binding, int offset, int length)
@@ -69,12 +79,10 @@ internal sealed class GLUniformStorageBuffer : GLAbstractStorage, IStorageBuffer
     }
 
 
-    // GL_MAP_INVALIDATE_BUFFER_BIT causes severe slowdowns on PowerVR/iOS (it reallocates the
-    // backing store on every map). Camera updates instead rotate through a ring of small UBOs
-    // in GLRenderContext so a buffer referenced by pending draws is never remapped.
     public IntPtr BeginStreaming()
     {
         if (mapping != IntPtr.Zero) throw new InvalidOperationException("Already mapped!");
+        current = (current + 1) % RING_SIZE;
         GLBind.UniformBuffer(ID);
         mapping = GL.MapBufferRange(GL.GL_UNIFORM_BUFFER, 0, size * stride,
             GL.GL_MAP_WRITE_BIT);
@@ -97,6 +105,7 @@ internal sealed class GLUniformStorageBuffer : GLAbstractStorage, IStorageBuffer
     public override void Dispose()
     {
         base.Dispose();
-        GL.DeleteBuffer(ID);
+        for (int i = 0; i < RING_SIZE; i++)
+            GL.DeleteBuffer(ids[i]);
     }
 }

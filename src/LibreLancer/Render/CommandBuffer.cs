@@ -54,7 +54,9 @@ namespace LibreLancer.Render
         public CommandBuffer(RenderContext context)
         {
             rstate = context;
-            BonesBuffer = new StorageBuffer(context, 65536, 64);
+            // 16384 bone matrices (1 MiB) is far beyond any scene's skinned character count and
+            // avoids a 4 MiB uniform buffer being mapped each frame on mobile.
+            BonesBuffer = new StorageBuffer(context, 16384, 64);
             WorldBuffer = new WorldMatrixBuffer();
             LightsBuffer = new(context);
         }

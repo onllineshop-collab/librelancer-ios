@@ -270,6 +270,17 @@ namespace LibreLancer.Render
                         continue;
                     }
 
+#if __IOS__
+                    // Skip model parts that project to a sub-pixel/tiny area: dense stations have
+                    // hundreds of small detail parts that each cost a full draw call on the A7.
+                    var dist = Vector3.Distance(center, camera.Position);
+                    var projY = Math.Abs(camera.Projection.M22) * (sysr.Game.Height * 0.5f);
+                    if (part.Mesh.Radius * projY < 1.6f * dist)
+                    {
+                        continue;
+                    }
+#endif
+
                     var userData = ColorOverride is { } color ? BasicMaterial.SetDc(color) : 0;
                     part.Mesh.DrawBuffer(lvl, sysr.ResourceManager, commands, w, ref lightingData[i], Model.MaterialAnims,
                         userData, null, OpacityMultiplier, EnvMapMaterial);

@@ -473,6 +473,14 @@ namespace LibreLancer.Render
 
                         if (camera.FrustumCheck(bsphere))
                         {
+#if __IOS__
+                            var dist = Vector3.Distance(camera.Position, bsphere.Center);
+                            var projY = Math.Abs(camera.Projection.M22) * (renderHeight * 0.5f);
+                            if (bsphere.Radius * projY < 1.6f * dist)
+                            {
+                                continue;
+                            }
+#endif
                             p.Mesh.DrawImmediate(0, resman, rstate, w, Commands.LightsBuffer,
                                 ref lighting, mdl.MaterialAnims,
                                 BasicMaterial.ForceAlpha);

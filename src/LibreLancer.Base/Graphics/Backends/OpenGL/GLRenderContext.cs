@@ -317,7 +317,7 @@ internal class GLRenderContext : IRenderContext
             // A camera change can happen several times in a single frame (Thn Z ranges), and
             // remapping a UBO that earlier draws in this frame still reference stalls the GPU
             // pipeline.  Rotate over a ring of tiny camera UBOs instead.
-            cameraBuffers = new IStorageBuffer[24];
+            cameraBuffers = new IStorageBuffer[8];
             for (int i = 0; i < cameraBuffers.Length; i++)
                 cameraBuffers[i] = CreateStorageBuffer(1, sizeof(CameraMatrices));
             cameraBufferIndex = 0;
