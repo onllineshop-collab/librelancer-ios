@@ -76,7 +76,8 @@ internal class GLRenderContext : IRenderContext
     private GLTexture?[] vertexTextures = new GLTexture?[8];
     private SamplerState[] vertexSamplers = new SamplerState[8];
     private int lastVertexTextureApply = 0;
-    private IStorageBuffer cameraBuffer;
+    private IStorageBuffer[] cameraBuffers = [];
+    private int cameraBufferIndex = 0;
 
     private static int[] stencilFuncs =
     [
@@ -313,7 +314,14 @@ internal class GLRenderContext : IRenderContext
         SetIdentityCamera();
         unsafe
         {
-            cameraBuffer = CreateStorageBuffer(1, sizeof(CameraMatrices));
+            // A camera change can happen several times in a single frame (Thn Z ranges), and
+            // remapping a UBO that earlier draws in this frame still reference stalls the GPU
+            // pipeline.  Rotate over a ring of tiny camera UBOs instead.
+            cameraBuffers = new IStorageBuffer[24];
+            for (int i = 0; i < cameraBuffers.Length; i++)
+                cameraBuffers[i] = CreateStorageBuffer(1, sizeof(CameraMatrices));
+            cameraBufferIndex = 0;
+            var cameraBuffer = cameraBuffers[0];
             cameraBuffer.BeginStreaming();
             cameraBuffer.Data<CameraMatrices>(0) = matrices;
             cameraBuffer.EndStreaming(sizeof(CameraMatrices));
@@ -414,9 +422,11 @@ internal class GLRenderContext : IRenderContext
         // Set camera.
         if (cameraTag != uploadCameraTag)
         {
+            cameraBufferIndex = (cameraBufferIndex + 1) % cameraBuffers.Length;
+            var cameraBuffer = cameraBuffers[cameraBufferIndex];
             cameraBuffer.BeginStreaming();
             cameraBuffer.Data<CameraMatrices>(0) = matrices;
-            cameraBuffer.EndStreaming(1);
+            cameraBuffer.EndStreaming(sizeof(CameraMatrices));
             uploadCameraTag = cameraTag;
             cameraBuffer.BindTo(8, 0, sizeof(CameraMatrices));
         }
