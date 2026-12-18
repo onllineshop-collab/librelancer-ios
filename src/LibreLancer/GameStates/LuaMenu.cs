@@ -472,6 +472,7 @@ namespace LibreLancer
 
         private int uframe = 0;
         private bool newUI = false;
+        private double autoTestTimer = -1;
         public override void Update(double delta)
         {
             ui.Update(Game, delta);
@@ -479,6 +480,23 @@ namespace LibreLancer
             scene?.UpdateViewport(Game.RenderContext.CurrentViewport, (float) Game.Width / Game.Height);
             scene?.Update(delta);
             api._Update();
+#if __IOS__
+            if (LibreLancer.Platforms.UIKitHost.AutoTest)
+            {
+                if (autoTestTimer < 0)
+                {
+                    autoTestTimer = 0;
+                    FLLog.Info("AutoTest", "Menu ready, starting New Game in 2s");
+                }
+                autoTestTimer += delta;
+                if (autoTestTimer >= 2.0)
+                {
+                    autoTestTimer = -1;
+                    FLLog.Info("AutoTest", "Starting New Game");
+                    api.NewGame();
+                }
+            }
+#endif
         }
 #if DEBUG
         void LoadSpecific(int index)

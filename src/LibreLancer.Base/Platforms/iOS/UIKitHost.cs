@@ -21,6 +21,8 @@ public static class UIKitHost
     internal static UIKitOverlay? Overlay;
     /// <summary>Set by the app delegate while the app is in the background (game thread pauses).</summary>
     public static volatile bool Suspended;
+    /// <summary>Enabled by launching with librelancer://autotest; starts a new game and logs FPS/screenshots.</summary>
+    public static bool AutoTest;
 
     /// <summary>The key window (for presenting alerts from the game thread).</summary>
     public static UIWindow? KeyWindow => Window;

@@ -29,6 +29,11 @@ public class AppDelegate : UIApplicationDelegate
     [Export("application:openURL:options:")]
     public bool OpenUrl(UIApplication app, NSUrl url, NSDictionary options)
     {
+        if (url.AbsoluteString.Contains("autotest", StringComparison.OrdinalIgnoreCase))
+        {
+            UIKitHost.AutoTest = true;
+            FLLog.Info("iOS", "AutoTest mode enabled");
+        }
         return true;
     }
 

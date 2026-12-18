@@ -80,6 +80,9 @@ internal sealed class UIKitGame : IGame
     private double renderFrequency;
     private double frameTime;
     private double lastResumeTime;
+    private double autoTestLogTimer;
+    private double autoTestShotTimer;
+    private int autoTestShotIndex;
 
     // Touch gesture state (game thread only)
     private struct TouchState
@@ -592,6 +595,35 @@ internal sealed class UIKitGame : IGame
                 RenderContext.Backend.SwapWindow(IntPtr.Zero, isVsync, IsFullScreen);
             }
             Present();
+
+            if (UIKitHost.AutoTest)
+            {
+                autoTestLogTimer += elapsed;
+                autoTestShotTimer += elapsed;
+                if (autoTestLogTimer >= 2.0)
+                {
+                    autoTestLogTimer = 0;
+                    FLLog.Info("AutoTest", $"fps={RenderFrequency:F1} frameMs={FrameTime * 1000.0:F1} t={clock.Elapsed.TotalSeconds:F1}s");
+                }
+                if (autoTestShotTimer >= 5.0 && autoTestShotIndex < 30)
+                {
+                    autoTestShotTimer = 0;
+                    try
+                    {
+                        var home = Environment.GetEnvironmentVariable("HOME") ?? ".";
+                        var dir = System.IO.Path.Combine(home, "Documents", "Librelancer");
+                        System.IO.Directory.CreateDirectory(dir);
+                        var path = System.IO.Path.Combine(dir, $"diag_auto_{autoTestShotIndex:00}.png");
+                        autoTestShotIndex++;
+                        loop.Screenshot(path);
+                        FLLog.Info("AutoTest", "Screenshot " + path);
+                    }
+                    catch (Exception ex)
+                    {
+                        FLLog.Warning("AutoTest", "Screenshot request failed: " + ex.Message);
+                    }
+                }
+            }
 
             elapsed = clock.Elapsed.TotalSeconds - last;
             if (elapsed <= 0)
