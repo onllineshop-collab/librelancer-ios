@@ -1536,8 +1536,8 @@ namespace LibreLancer
                 diagRoomFrames++;
                 if (diagRoomFrames == 120)
                     Game.DiagShot("diag_room", 2);
-                if (diagRoomFrames == 6500)
-                    Game.DiagShot("diag_room_late", 3);
+                if (diagRoomFrames == 3000)
+                    Game.DiagShot("diag_room_late", 4);
 
                 if (letterboxAmount > 0)
                 {

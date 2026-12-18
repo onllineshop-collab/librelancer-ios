@@ -24,6 +24,7 @@ namespace LibreLancer.Render
         private Vector3 nebulaCheckPos;
         private bool inited = false;
         private SystemRenderer? sysr;
+        private float cachedRadius = -1f;
 
         public ModelRenderer(RigidModel model)
         {
@@ -178,6 +179,23 @@ namespace LibreLancer.Render
 
             var dsq = Vector3.DistanceSquared(pos, camera.Position);
 
+#if __IOS__
+            // Cull whole objects that are only a few pixels across (distant ships, debris etc).
+            // On a dense cutscene each such ship would otherwise add dozens of draw calls on the A7.
+            if (cachedRadius < 0f)
+                cachedRadius = Model?.GetRadius() ?? 0f;
+            if (cachedRadius > 0f)
+            {
+                var dist = MathF.Sqrt(dsq);
+                var projY = Math.Abs(camera.Projection.M22) * (sys.Game.Height * 0.5f);
+                if (cachedRadius * projY < 4.0f * dist)
+                {
+                    CurrentLevel = -1;
+                    return false;
+                }
+            }
+#endif
+
             if (LODRanges != null) // Fastest cull
             {
                 var maxd = LODRanges[LODRanges.Length - 1] * sysr.Settings.LodMultiplier;
@@ -275,7 +293,7 @@ namespace LibreLancer.Render
                     // hundreds of small detail parts that each cost a full draw call on the A7.
                     var dist = Vector3.Distance(center, camera.Position);
                     var projY = Math.Abs(camera.Projection.M22) * (sysr.Game.Height * 0.5f);
-                    if (part.Mesh.Radius * projY < 3.0f * dist)
+                    if (part.Mesh.Radius * projY < 1.6f * dist)
                     {
                         continue;
                     }

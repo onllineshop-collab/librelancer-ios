@@ -89,6 +89,7 @@ internal sealed class UIKitGame : IGame
     private double profDraw;
     private double profPresent;
     private double profMaxFrame;
+    private int autoTestTimedShots;
 
     // Touch gesture state (game thread only)
     private struct TouchState
@@ -628,6 +629,26 @@ internal sealed class UIKitGame : IGame
                     FLLog.Info("AutoTest", $"fps={n / wall:F1} frameMs={wall * 1000.0 / n:F1} upd={profUpdate / n:F1} draw={profDraw / n:F1} pres={profPresent / n:F1} maxFrame={profMaxFrame:F0} t={clock.Elapsed.TotalSeconds:F1}s {report}");
                     profFrames = 0;
                     profWall = profUpdate = profDraw = profPresent = profMaxFrame = 0;
+                }
+                // A few late timed screenshots (bar cutscene + normal bar) even without autoshots.
+                if (autoTestTimedShots < 36 && clock.Elapsed.TotalSeconds >= 150.0 + autoTestTimedShots * 10.0)
+                {
+                    try
+                    {
+                        var home = Environment.GetEnvironmentVariable("HOME") ?? ".";
+                        var dir = System.IO.Path.Combine(home, "Documents", "Librelancer");
+                        System.IO.Directory.CreateDirectory(dir);
+                        var stamp = 150 + autoTestTimedShots * 10;
+                        var path = System.IO.Path.Combine(dir, $"diag_time_{stamp:000}.png");
+                        autoTestTimedShots++;
+                        loop.Screenshot(path);
+                        FLLog.Info("AutoTest", "Timed screenshot " + path);
+                    }
+                    catch (Exception ex)
+                    {
+                        FLLog.Warning("AutoTest", "Timed screenshot failed: " + ex.Message);
+                        autoTestTimedShots++;
+                    }
                 }
                 if (UIKitHost.AutoShots && autoTestShotTimer >= 5.0 && autoTestShotIndex < 60)
                 {
