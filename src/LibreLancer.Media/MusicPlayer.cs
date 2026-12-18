@@ -24,20 +24,7 @@ public class MusicPlayer
         set { _volume = value; }
     }
 
-    private uint[] sources = [];
-
-    private int sourceIdx = 0;
     private bool inited = false;
-
-    private uint GetSource()
-    {
-        if (sourceIdx >= sources.Length)
-        {
-            sourceIdx = 0;
-        }
-
-        return sources[sourceIdx++];
-    }
 
     private AudioManager audio;
     internal MusicPlayer(AudioManager audio)
@@ -45,10 +32,9 @@ public class MusicPlayer
         this.audio = audio;
     }
 
-    internal void Init(params uint[] sources)
+    internal void Init()
     {
         inited = true;
-        this.sources = sources;
     }
 
 
@@ -163,7 +149,7 @@ public class MusicPlayer
         }
 
         var data = SoundLoader.Open(stream);
-        sound = new StreamingSource(this, data, GetSource(), "Music Stream");
+        sound = new StreamingSource(this, data, "Music Stream");
         currentAttenuation = attenuation;
         UpdateGain();
         sound.Begin(loop);

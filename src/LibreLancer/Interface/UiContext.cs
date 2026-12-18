@@ -269,6 +269,14 @@ namespace LibreLancer.Interface
         {
             ViewportWidth = game.Width;
             ViewportHeight = game.Height;
+            // During cutscenes the HUD is hidden; running the Lua "Update" event and widget layout
+            // every frame costs ~2ms on the A7 for nothing. Keep the time updated so tooltips etc.
+            // pick up the right value when the UI becomes visible again.
+            if (!Visible && modals.Count == 0)
+            {
+                GlobalTime = game.TotalTime;
+                return;
+            }
             Update(game.TotalTime, deltaTime, game.Mouse.X, game.Mouse.Y, game.Mouse.IsButtonDown(MouseButtons.Left));
         }
 

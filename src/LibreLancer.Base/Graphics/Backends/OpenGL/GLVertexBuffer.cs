@@ -1,8 +1,9 @@
 // MIT License - Copyright (c) Callum McGing
 // This file is subject to the terms and conditions defined in
-// LICENSE, which is part of this source code package
+// LICENSE, which is part of this source code package.
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using LibreLancer.Graphics.Vertices;
 
@@ -16,7 +17,13 @@ internal class GLVertexBuffer : IVertexBuffer
     internal GLElementBuffer? ElementBuffer;
     internal VertexDeclaration Declaration;
 
-    private uint VAO;
+    // GLES 3.0 has no glDrawElementsBaseVertex. The old fallback re-specified every vertex
+    // attribute pointer whenever baseVertex changed, which costs a dozen GL calls per draw call
+    // and made dense scenes (stations, cityscape starspheres, bars) CPU-bound on the A7.
+    // Cache one VAO per baseVertex instead: switching baseVertex is then just a VAO bind.
+    private readonly Dictionary<int, uint> vaos = new();
+    private uint currentVao;
+    private int activeBaseVertex = 0;
     private bool streaming;
     private readonly Type type;
     private readonly IVertexType vertextype;
@@ -33,19 +40,55 @@ internal class GLVertexBuffer : IVertexBuffer
         Create(length, isStream);
     }
 
+    private uint CreateVao(int baseVertex)
+    {
+        GL.GenVertexArrays(1, out uint vao);
+        GLBind.VertexArray(vao);
+        GL.BindBuffer(GL.GL_ARRAY_BUFFER, VBO);
+        IntPtr o = baseVertex * Declaration.Stride;
+        foreach (var e in Declaration.Elements)
+        {
+            GL.EnableVertexAttribArray(e.Slot);
+            var t = e.GetGLElement();
+            if (t.Integer)
+                GL.VertexAttribIPointer((uint)e.Slot, t.Elements, t.Type, Declaration.Stride, o + (IntPtr)(e.Offset));
+            else
+                GL.VertexAttribPointer((uint)e.Slot, t.Elements, t.Type, t.Normalized, Declaration.Stride, o + (IntPtr)(e.Offset));
+        }
+        if (ElementBuffer != null)
+        {
+            GL.BindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, ElementBuffer.Handle);
+        }
+        return vao;
+    }
+
+    private void InvalidateVaos()
+    {
+        GLBind.VertexArray(0);
+        foreach (var v in vaos.Values)
+        {
+            GL.DeleteVertexArray(v);
+        }
+        vaos.Clear();
+        currentVao = CreateVao(0);
+        vaos[0] = currentVao;
+        activeBaseVertex = 0;
+    }
+
     private void Create(int length, bool isStream)
     {
         Declaration = vertextype.GetVertexDeclaration();
         VBO = GL.GenBuffer();
         var usageHint = isStream ? GL.GL_STREAM_DRAW : GL.GL_STATIC_DRAW;
         streaming = isStream;
-        GL.GenVertexArrays (1, out VAO);
-        GLBind.VertexArray(VAO);
+        GLBind.VertexArray(0);
         GL.BindBuffer(GL.GL_ARRAY_BUFFER, VBO);
         GL.BufferData (GL.GL_ARRAY_BUFFER, (IntPtr)(length * Declaration.Stride), IntPtr.Zero, usageHint);
         if(isStream)
             buffer = UnsafeHelpers.Allocate(length * Declaration.Stride);
-        SetPointers (0);
+        currentVao = CreateVao(0);
+        vaos[0] = currentVao;
+        activeBaseVertex = 0;
         VertexCount = length;
     }
 
@@ -53,7 +96,7 @@ internal class GLVertexBuffer : IVertexBuffer
     {
         if (typeof(T) != type && typeof(T) != typeof(byte))
             throw new Exception("Data must be of type " + type.FullName);
-        GLBind.VertexArray(VAO);
+        GLBind.VertexArray(currentVao);
         GL.BindBuffer(GL.GL_ARRAY_BUFFER, VBO);
         int sz = Unsafe.SizeOf<T>() * data.Length;
         fixed (T* ptr = &data.GetPinnableReference())
@@ -73,10 +116,8 @@ internal class GLVertexBuffer : IVertexBuffer
         GL.CopyBufferSubData(GL.GL_COPY_READ_BUFFER, GL.GL_COPY_WRITE_BUFFER, IntPtr.Zero, IntPtr.Zero, (IntPtr)(VertexCount * Declaration.Stride));
         GL.DeleteBuffer(VBO);
         VBO = newHandle;
-        GLBind.VertexArray(VAO);
-        GL.BindBuffer(GL.GL_ARRAY_BUFFER, VBO);
-        SetPointers(0);
         VertexCount = newSize;
+        InvalidateVaos();
     }
 
     public void Draw(PrimitiveTypes primitiveType, int baseVertex, int startIndex, int primitiveCount)
@@ -87,7 +128,7 @@ internal class GLVertexBuffer : IVertexBuffer
         EnsureBaseVertex(baseVertex);
         ctx.Apply ();
         int indexElementCount = primitiveType.GetArrayLength (primitiveCount);
-        GLBind.VertexArray (VAO);
+        GLBind.VertexArray (currentVao);
         if (GL.Extensions.BaseVertex)
         {
             GL.DrawElementsBaseVertex (primitiveType.GLType (),
@@ -110,7 +151,7 @@ internal class GLVertexBuffer : IVertexBuffer
         if (elements.Length == 0) throw new InvalidOperationException("elements length can't be 0");
         EnsureBaseVertex(baseVertex);
         ctx.Apply();
-        GLBind.VertexArray(VAO);
+        GLBind.VertexArray(currentVao);
         var eb = GL.GenBuffer();
         GL.BindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, eb);
         fixed (ushort* ptr = &elements.GetPinnableReference())
@@ -126,8 +167,9 @@ internal class GLVertexBuffer : IVertexBuffer
                 GL.GL_UNSIGNED_SHORT,
                 0);
         }
-        GL.DeleteBuffer(eb);
+        // Restore the element buffer binding stored in the currently bound VAO.
         GL.BindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, ElementBuffer?.Handle ?? 0);
+        GL.DeleteBuffer(eb);
     }
 
     private const int STREAM_FLAGS = GL.GL_MAP_WRITE_BIT | GL.GL_MAP_INVALIDATE_BUFFER_BIT;
@@ -153,11 +195,10 @@ internal class GLVertexBuffer : IVertexBuffer
     public void Draw(PrimitiveTypes primitiveType, int primitiveCount)
     {
         if (isDisposed) throw new ObjectDisposedException(nameof(VertexBuffer));
-        ctx.Apply ();
         EnsureBaseVertex(0);
-        GLBind.VertexArray (VAO);
+        ctx.Apply ();
+        GLBind.VertexArray (currentVao);
         if (ElementBuffer != null) {
-            GL.BindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, ElementBuffer.Handle);
             int indexElementCount = primitiveType.GetArrayLength (primitiveCount);
             GL.DrawElements (primitiveType.GLType (),
                 indexElementCount,
@@ -178,18 +219,23 @@ internal class GLVertexBuffer : IVertexBuffer
     {
         if (GL.Extensions.BaseVertex)
             return;
-        if (baseVertex != _activeBaseVertex)
+        if (baseVertex == activeBaseVertex)
+            return;
+        if (!vaos.TryGetValue(baseVertex, out var vao))
         {
-            SetPointers(baseVertex);
+            vao = CreateVao(baseVertex);
+            vaos[baseVertex] = vao;
         }
+        activeBaseVertex = baseVertex;
+        currentVao = vao;
     }
 
     public void Draw(PrimitiveTypes primitiveType,int start, int primitiveCount)
     {
         if (isDisposed) throw new ObjectDisposedException(nameof(VertexBuffer));
-        ctx.Apply();
         EnsureBaseVertex(0);
-        GLBind.VertexArray(VAO);
+        ctx.Apply();
+        GLBind.VertexArray(currentVao);
         if (ElementBuffer != null)
         {
             int indexElementCount = primitiveType.GetArrayLength(primitiveCount);
@@ -209,30 +255,10 @@ internal class GLVertexBuffer : IVertexBuffer
         }
     }
 
-    private int _activeBaseVertex = 0;
-
-
-    private void SetPointers(int baseVertex)
-    {
-        _activeBaseVertex = baseVertex;
-        IntPtr o = _activeBaseVertex * Declaration!.Stride;
-        GLBind.VertexArray(VAO);
-        GL.BindBuffer(GL.GL_ARRAY_BUFFER, VBO);
-        foreach (var e in Declaration.Elements) {
-            GL.EnableVertexAttribArray (e.Slot);
-            var t = e.GetGLElement();
-            if(t.Integer)
-                GL.VertexAttribIPointer ((uint)e.Slot, t.Elements, t.Type, Declaration.Stride, o + (IntPtr)(e.Offset));
-            else
-                GL.VertexAttribPointer ((uint)e.Slot, t.Elements, t.Type, t.Normalized, Declaration.Stride, o + (IntPtr)(e.Offset));
-        }
-    }
-
     public void SetElementBuffer(IElementBuffer elems)
     {
         ElementBuffer = (GLElementBuffer)elems;
-        GLBind.VertexArray (VAO);
-        GL.BindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, ElementBuffer.Handle);
+        InvalidateVaos();
         ElementBuffer.VertexBuffers.Add(this);
     }
 
@@ -242,17 +268,14 @@ internal class GLVertexBuffer : IVertexBuffer
         {
             throw new InvalidOperationException("Elements buffer was not initialized");
         }
-
-        GLBind.VertexArray (VAO);
-        GL.BindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, ElementBuffer.Handle);
+        InvalidateVaos();
     }
 
     public void UnsetElementBuffer()
     {
-        GLBind.VertexArray(VAO);
-        GL.BindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, 0);
         ElementBuffer?.VertexBuffers.Remove(this);
         ElementBuffer = null;
+        InvalidateVaos();
     }
 
     ~GLVertexBuffer()
@@ -269,8 +292,12 @@ internal class GLVertexBuffer : IVertexBuffer
         isDisposed = true;
         buffer?.Dispose();
         ElementBuffer?.VertexBuffers.Remove(this);
-        GL.DeleteBuffer(VBO);
-        GL.DeleteVertexArray (VAO);
         GLBind.VertexArray(0);
+        foreach (var v in vaos.Values)
+        {
+            GL.DeleteVertexArray(v);
+        }
+        vaos.Clear();
+        GL.DeleteBuffer(VBO);
     }
 }

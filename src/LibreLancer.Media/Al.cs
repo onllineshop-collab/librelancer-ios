@@ -11,6 +11,7 @@ internal static unsafe class Al
     public static class Native
     {
         public static delegate* unmanaged<int, uint*, void> alGenSources;
+        public static delegate* unmanaged<int, uint*, void> alDeleteSources;
         public static delegate* unmanaged<int, uint*, void> alGenBuffers;
         public static delegate* unmanaged<int, float*, void> alListenerfv;
         public static delegate* unmanaged<int, float, void> alListenerf;
@@ -34,6 +35,7 @@ internal static unsafe class Al
         public static void LoadFunctions(IntPtr library)
         {
             alGenSources = (delegate* unmanaged<int, uint*, void>)NativeLibrary.GetExport(library, "alGenSources");
+            alDeleteSources = (delegate* unmanaged<int, uint*, void>)NativeLibrary.GetExport(library, "alDeleteSources");
             alGenBuffers = (delegate* unmanaged<int, uint*, void>)NativeLibrary.GetExport(library, "alGenBuffers");
             alListenerfv = (delegate* unmanaged<int, float*, void>)NativeLibrary.GetExport(library, "alListenerfv");
             alListenerf = (delegate* unmanaged<int, float, void>)NativeLibrary.GetExport(library, "alListenerf");
@@ -249,6 +251,13 @@ internal static unsafe class Al
         fixed(uint* b = &buffers)
             Native.alDeleteBuffers(i, b);
         CheckErrors($"alDeleteBuffers bid={buffers}");
+    }
+
+    public static void alDeleteSources(int i, ref uint sources)
+    {
+        fixed(uint* s = &sources)
+            Native.alDeleteSources(i, s);
+        CheckErrors($"alDeleteSources sid={sources}");
     }
 
     public static void alDopplerFactor(float factor)

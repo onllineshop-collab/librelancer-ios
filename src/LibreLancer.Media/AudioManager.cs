@@ -507,7 +507,7 @@ public unsafe class AudioManager
                 freeSources.Enqueue(Al.GenSource());
             }
             Al.alListenerf(Al.AL_GAIN, ALUtils.ClampVolume(ALUtils.LinearToAlGain(_masterVolume)));
-            Music.Init(Al.GenSource(), Al.GenSource(), Al.GenSource());
+            Music.Init();
         }
 
         if (deviceEnabled && !nonDefaultDevice)
