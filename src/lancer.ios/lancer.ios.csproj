@@ -19,6 +19,9 @@
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
     <MtouchLink>SdkOnly</MtouchLink>
+    <!-- BepuPhysics uses generic virtual methods on value types, which Mono full AOT cannot
+         JIT-compile on demand. Interpret that assembly so runtime generic instantiations work. -->
+    <MtouchInterpreter>BepuPhysics</MtouchInterpreter>
     <MtouchUseLlvm>false</MtouchUseLlvm>
     <MtouchFastDev>false</MtouchFastDev>
     <Optimize>true</Optimize>

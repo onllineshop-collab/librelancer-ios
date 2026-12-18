@@ -328,9 +328,14 @@ public static class KeysExtensions
             return n;
         }
 
+#if __IOS__
+        // SDL2/SDL3 are not linked into the iOS build
+        n = k.ToString();
+#else
         n = SDL3.Supported
             ? SDL3.SDL_GetKeyName(SDL3.SDL_GetKeyFromScancode(ToSDL3(k), 0, false))
             : SDL2.SDL_GetKeyName(SDL2.SDL_GetKeyFromScancode((SDL2.SDL_Scancode)k));
+#endif
 
         KeyNames.Add(k, n);
         return n;
