@@ -336,7 +336,14 @@ namespace LibreLancer.Server
                 FLLog.Info("Server", "Loading Game Data...");
                 GameData.LoadData(null);
                 FLLog.Info("Server", "Finished Loading Game Data");
-                GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+                try
+                {
+                    GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+                }
+                catch (PlatformNotSupportedException)
+                {
+                    // not supported on Mono/iOS
+                }
             }
             Task.Run(() => PhysicsWarmup.Warmup());
             InitBaselinePrices();

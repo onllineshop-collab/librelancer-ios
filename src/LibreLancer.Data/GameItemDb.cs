@@ -917,7 +917,14 @@ public class GameItemDb
         tasks.Begin(InitGCSScripts);
         tasks.WaitAll();
         flData.Universe = null; //Free universe ini!
-        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        try
+        {
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // Mono/iOS does not support LOH compaction mode
+        }
         GC.Collect(); //We produced a crapload of garbage
     }
 

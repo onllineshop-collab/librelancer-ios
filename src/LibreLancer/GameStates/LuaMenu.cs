@@ -62,7 +62,14 @@ namespace LibreLancer
             }
 
             // Set low latency GC mode only once everything has been loaded in
-            GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+            try
+            {
+                GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+            }
+            catch (PlatformNotSupportedException)
+            {
+                // not supported on Mono/iOS
+            }
             FadeIn(0.1, 0.3);
         }
 
