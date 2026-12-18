@@ -78,6 +78,7 @@ namespace LibreLancer
         private const int OBJECTIVE_WAIT_TIME = 16;
         private int waitObjectiveFrames = 16;
         private bool firstFrame = false; // Stops a desync in scene starting
+        private int diagRoomFrames;
         private double letterboxAmount = 1;
         private bool animatingLetterbox = false;
         private List<RTCHotspot> hotspots = [];
@@ -1530,6 +1531,10 @@ namespace LibreLancer
 
                 scene.UpdateViewport(Game.RenderContext.CurrentViewport, (float) Game.Width / Game.Height);
                 scene.Draw(delta, Game.RenderContext.CurrentViewport.Width, Game.RenderContext.CurrentViewport.Height);
+
+                diagRoomFrames++;
+                if (diagRoomFrames == 20)
+                    Game.DiagShot("diag_room", 2);
 
                 if (letterboxAmount > 0)
                 {

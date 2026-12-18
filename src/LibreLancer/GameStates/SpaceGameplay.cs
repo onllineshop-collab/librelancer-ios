@@ -68,6 +68,8 @@ namespace LibreLancer
         private CPlayerCargoComponent cargo = null!;
         private bool loading = true;
         private LoadingScreen? loader;
+        private int diagCutsceneFrames;
+        private int diagGameplayFrames;
         private readonly List<ParticleEffectRenderer> transientShipEffects = [];
         private TradelaneEquipment? activeTradelaneEquipment;
         private ParticleEffectRenderer? tradelaneTravelRenderer;
@@ -2127,6 +2129,19 @@ namespace LibreLancer
             sysrender.DebugRenderer.StartFrame(Game.RenderContext);
 
             sysrender.Draw(Game.RenderContext.CurrentViewport.Width, Game.RenderContext.CurrentViewport.Height);
+
+            if (Thn is { Running: true })
+            {
+                diagCutsceneFrames++;
+                if (diagCutsceneFrames == 30)
+                    Game.DiagShot("diag_space_cutscene", 0);
+            }
+            else
+            {
+                diagGameplayFrames++;
+                if (diagGameplayFrames == 30)
+                    Game.DiagShot("diag_space", 1);
+            }
 
             sysrender.DebugRenderer.Render();
 

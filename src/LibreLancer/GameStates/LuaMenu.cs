@@ -29,6 +29,7 @@ namespace LibreLancer
         private KeyCaptureContext keyCapture = null!;
 
         private IntroScene intro;
+        private int diagFrames;
 
         public LuaMenu(FreelancerGame g) : base(g)
         {
@@ -459,6 +460,9 @@ namespace LibreLancer
         public override void Draw(double delta)
         {
             scene?.Draw(delta, Game.Width, Game.Height);
+            diagFrames++;
+            if (scene != null && diagFrames >= 30)
+                Game.DiagShot("diag_menu", 3);
             ui.RenderWidget(delta);
             DoFade(delta);
             var dlist = Game.RenderContext.Renderer2D.CreateDrawList();

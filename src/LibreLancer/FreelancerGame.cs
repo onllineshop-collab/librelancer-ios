@@ -160,6 +160,23 @@ namespace LibreLancer
             ChangeState(new LoadingDataState(this));
         }
 
+        private int diagShots;
+        public void DiagShot(string name, int index)
+        {
+            if ((diagShots & (1 << index)) != 0) return;
+            diagShots |= 1 << index;
+            try
+            {
+                var path = Path.Combine(GetSaveFolder(), name + ".png");
+                FLLog.Info("Diag", "Saving screenshot " + path);
+                Screenshot(path);
+            }
+            catch (Exception e)
+            {
+                FLLog.Warning("Diag", "Screenshot failed: " + e.Message);
+            }
+        }
+
         public string GetSaveFolder()
         {
             var dir = GetSaveDirectory("Librelancer");

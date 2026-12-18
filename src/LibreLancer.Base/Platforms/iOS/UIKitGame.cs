@@ -80,6 +80,7 @@ internal sealed class UIKitGame : IGame
     private double renderFrequency;
     private double frameTime;
     private double lastResumeTime;
+    private int diagErrorFrames;
 
     // Touch gesture state (game thread only)
     private struct TouchState
@@ -577,6 +578,17 @@ internal sealed class UIKitGame : IGame
             if (!running)
                 break;
             loop.OnDraw(elapsed);
+            int diagErrCount = 0, diagFirstErr = 0, diagErr;
+            while ((diagErr = GL.GetError()) != 0)
+            {
+                diagErrCount++;
+                if (diagFirstErr == 0) diagFirstErr = diagErr;
+            }
+            if (diagErrCount > 0 && diagErrorFrames < 30)
+            {
+                diagErrorFrames++;
+                FLLog.Warning("Diag", $"GL errors after OnDraw: count={diagErrCount} first=0x{diagFirstErr:X}");
+            }
             RenderContext.EndFrame();
 
             var tk = clock.Elapsed.TotalSeconds - totalTime;

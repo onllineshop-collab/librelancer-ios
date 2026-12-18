@@ -118,7 +118,7 @@ internal static unsafe class Al
     public static void alSourcef(uint sid, int param, float value)
     {
         Native.alSourcef(sid, param, value);
-        CheckErrors();
+        CheckErrors($"alSourcef sid={sid} param=0x{param:X4} value={value}");
     }
 
     public static void alSource3f(uint sid, int param, float value1, float value2, float value3)
@@ -254,10 +254,17 @@ internal static unsafe class Al
 
 
     [System.Diagnostics.DebuggerHidden]
-    private static void CheckErrors()
+    private static void CheckErrors(string context = "")
     {
         int error;
-        if ((error = Native.alGetError()) != Al.AL_NO_ERROR)
-            throw new Exception($"AL ERROR {error}: {GetString(error)}");
+        while ((error = Native.alGetError()) != Al.AL_NO_ERROR)
+        {
+#if __IOS__
+            // Apple's OpenAL implementation is stricter than OpenAL Soft; never kill the audio thread over it.
+            FLLog.Warning("Audio", $"AL ERROR {error}: {GetString(error)} {context}");
+#else
+            throw new Exception($"AL ERROR {error}: {GetString(error)} {context}");
+#endif
+        }
     }
 }
