@@ -85,7 +85,10 @@ namespace LibreLancer.Fx
             cmd = commands;
             ctx = context;
             // Set up vertices
-            beamSbo = new StorageBuffer(context, MaxParticles * PARTICLE_SIZE, PARTICLE_SIZE);
+            // StorageBuffer takes (element count, stride): MaxParticles elements of PARTICLE_SIZE
+            // bytes (previously this multiplied by PARTICLE_SIZE twice, allocating a 122 MiB UBO
+            // per renderer and causing memory pressure / jetsam kills with multiple pools).
+            beamSbo = new StorageBuffer(context, MaxParticles, PARTICLE_SIZE);
             beamMaterial = new(beamSbo);
 
             particleVbo = new VertexBuffer(context, typeof(ParticleBase), 4);
