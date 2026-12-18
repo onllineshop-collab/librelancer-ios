@@ -523,6 +523,7 @@ internal sealed class UIKitGame : IGame
         FLLog.Info("iOS", "OnLoad complete");
         UIKitHost.Overlay?.SetVisible(true);
 
+        FrameProfiler.Enabled = UIKitHost.AutoTest;
         running = true;
         clock.Restart();
         double last = 0;
@@ -622,7 +623,8 @@ internal sealed class UIKitGame : IGame
                     autoTestLogTimer = 0;
                     double n = Math.Max(profFrames, 1);
                     double wall = Math.Max(profWall, 1e-6);
-                    FLLog.Info("AutoTest", $"fps={n / wall:F1} frameMs={wall * 1000.0 / n:F1} upd={profUpdate / n:F1} draw={profDraw / n:F1} pres={profPresent / n:F1} maxFrame={profMaxFrame:F0} t={clock.Elapsed.TotalSeconds:F1}s");
+                    var report = FrameProfiler.ReportAndReset(profFrames);
+                    FLLog.Info("AutoTest", $"fps={n / wall:F1} frameMs={wall * 1000.0 / n:F1} upd={profUpdate / n:F1} draw={profDraw / n:F1} pres={profPresent / n:F1} maxFrame={profMaxFrame:F0} t={clock.Elapsed.TotalSeconds:F1}s {report}");
                     profFrames = 0;
                     profWall = profUpdate = profDraw = profPresent = profMaxFrame = 0;
                 }

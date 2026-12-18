@@ -288,6 +288,7 @@ namespace LibreLancer.Render
                 return;
             }
 
+            long pt = FrameProfiler.Begin();
             RenderTarget? restoreTarget = rstate.RenderTarget;
 
             if (Settings.SelectedAA != AntialiasMode.None)
@@ -354,6 +355,7 @@ namespace LibreLancer.Render
             QuadBuffer.EndUpload();
             Commands.BonesBuffer.EndStreaming(Commands.BonesMax);
             Commands.LightsBuffer.EndStreaming();
+            FrameProfiler.Mark(ProfSlot.SysPrepare, ref pt);
             if (transitioned)
             {
                 // Fully in fog. Skip Starsphere
@@ -368,6 +370,7 @@ namespace LibreLancer.Render
                     NullColor;
                 rstate.ClearAll();
             }
+            FrameProfiler.Mark(ProfSlot.SysClear, ref pt);
 
             for (var i = 0; i < AsteroidFields.Count; i++)
             {
@@ -389,6 +392,7 @@ namespace LibreLancer.Render
             foreach (var obj in objects) obj.DepthPrepass(camera, rstate);
             rstate.DepthFunction = DepthFunction.LessEqual;
             rstate.ColorWrite = true;
+            FrameProfiler.Mark(ProfSlot.SysPreDraw, ref pt);
             // Actual Drawing
 
             Beams.Begin(Commands, resman, camera);
@@ -420,9 +424,11 @@ namespace LibreLancer.Render
             billboards.End();
             FxPool.EndFrame();
             Polyline.EndFrame();
+            FrameProfiler.Mark(ProfSlot.SysOpaque, ref pt);
             // Opaque Pass
             rstate.DepthEnabled = true;
             Commands.DrawOpaque(rstate);
+            FrameProfiler.Mark(ProfSlot.SysOpaqueFlush, ref pt);
 
             if ((!transitioned || !DrawNebulae) && DrawStarsphere)
             {
@@ -487,12 +493,14 @@ namespace LibreLancer.Render
 
                 rstate.DepthRange = new Vector2(0, 1);
             }
+            FrameProfiler.Mark(ProfSlot.SysStarsphere, ref pt);
 
             Commands.LightsBuffer.Bind(ref LightingInstance.Empty);
             OpaqueHook?.Invoke();
             // Transparent Pass
             rstate.DepthWrite = false;
             Commands.DrawTransparent(rstate);
+            FrameProfiler.Mark(ProfSlot.SysTransparent, ref pt);
             rstate.DepthWrite = true;
             rstate.DepthEnabled = true;
             PhysicsHook?.Invoke();
@@ -518,6 +526,7 @@ namespace LibreLancer.Render
             debugPoints = [];
             debugLines = [];
             DebugRenderer.Render();
+            FrameProfiler.Mark(ProfSlot.SysDebug, ref pt);
 
             if (Settings.SelectedAA != AntialiasMode.None)
             {
@@ -538,6 +547,7 @@ namespace LibreLancer.Render
 
             rstate.DepthEnabled = true;
             objects.Clear();
+            FrameProfiler.Mark(ProfSlot.SysOther, ref pt);
         }
 
         public void Dispose()

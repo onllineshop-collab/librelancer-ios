@@ -220,6 +220,7 @@ namespace LibreLancer
         private int drawCallsPerFrame = 0;
 		protected override void Draw (double elapsed)
 		{
+			long pt = FrameProfiler.Begin();
 			SetVSync(Config.Settings.VSync); 
 			RenderContext.ReplaceViewport(0, 0, Width, Height);
 			fps_updatetimer -= elapsed;
@@ -228,9 +229,12 @@ namespace LibreLancer
 				fps_updatetimer = FPS_INTERVAL;
 			}
 			RenderContext.ClearAll ();
+			FrameProfiler.Mark(ProfSlot.GameClear, ref pt);
 			if (currentState != null)
 				currentState.Draw (elapsed);
+			FrameProfiler.Mark(ProfSlot.GameStateDraw, ref pt);
             Typewriter.Render();
+            FrameProfiler.Mark(ProfSlot.GameTypewriter, ref pt);
 			drawCallsPerFrame = VertexBuffer.TotalDrawcalls;
 			VertexBuffer.TotalDrawcalls = 0;
         }

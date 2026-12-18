@@ -62,7 +62,10 @@ public class VertexBuffer : IDisposable
     }
 
     public void Draw(PrimitiveTypes primitiveType, int baseVertex, int startIndex, int primitiveCount)
-        => Backing.Draw(primitiveType, baseVertex, startIndex, primitiveCount);
+    {
+        FrameProfiler.AddDrawCall();
+        Backing.Draw(primitiveType, baseVertex, startIndex, primitiveCount);
+    }
 
     public unsafe void DrawImmediateElements(PrimitiveTypes primitiveTypes, int baseVertex,
         ReadOnlySpan<ushort> elements)
@@ -88,12 +91,14 @@ public class VertexBuffer : IDisposable
     public void Draw(PrimitiveTypes primitiveType, int primitiveCount)
     {
         TotalDrawcalls++;
+        FrameProfiler.AddDrawCall();
         Backing.Draw(primitiveType, primitiveCount);
     }
 
     public void Draw(PrimitiveTypes primitiveType, int start, int primitiveCount)
     {
         TotalDrawcalls++;
+        FrameProfiler.AddDrawCall();
         Backing.Draw(primitiveType, start, primitiveCount);
     }
 

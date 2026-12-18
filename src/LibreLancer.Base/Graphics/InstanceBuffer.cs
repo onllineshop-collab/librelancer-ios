@@ -19,6 +19,7 @@ public class InstanceBuffer : IDisposable
     public void Draw(PrimitiveTypes primitiveType, int startIndex, int primitiveCount, int startInstance, int instanceCount)
     {
         VertexBuffer.TotalDrawcalls++;
+        FrameProfiler.AddDrawCall();
         backing.Draw(primitiveType, startIndex, primitiveCount, startInstance, instanceCount);
     }
 

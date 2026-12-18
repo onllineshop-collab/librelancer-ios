@@ -1511,6 +1511,7 @@ namespace LibreLancer
 
         public override void Draw(double delta)
         {
+            long pt = FrameProfiler.Begin();
             RenderMaterial.VertexLighting = true;
 
             if (scene != null)
@@ -1543,8 +1544,10 @@ namespace LibreLancer
                 }
             }
 
+            FrameProfiler.Mark(ProfSlot.RoomScene, ref pt);
             ui.RenderWidget(delta);
             DoFade(delta);
+            FrameProfiler.Mark(ProfSlot.RoomUIWidget, ref pt);
 
             if (animatingLetterbox)
             {
@@ -1595,6 +1598,7 @@ namespace LibreLancer
                 }
                 dlist.Render();
             }
+            FrameProfiler.Mark(ProfSlot.RoomUI, ref pt);
         }
 
         public override void Exiting()

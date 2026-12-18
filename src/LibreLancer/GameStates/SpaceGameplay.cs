@@ -885,6 +885,7 @@ namespace LibreLancer
 
         private void TimeDilatedUpdate(double delta)
         {
+            long pt = FrameProfiler.Begin();
             accum += delta;
             double updateInterval = 1 / 60.0 * session.AdjustedInterval;
 
@@ -893,7 +894,9 @@ namespace LibreLancer
                 accum -= updateInterval;
                 double FixedDelta = 1 / 60.0;
 
+                long wt = FrameProfiler.Begin();
                 world.Update(paused ? 0 : FixedDelta);
+                FrameProfiler.Mark(ProfSlot.SpaceWorldClient, ref wt);
                 UpdateTransientShipEffects();
 
                 if (session.Update())
@@ -925,11 +928,13 @@ namespace LibreLancer
                     musicTriggered = true;
                 }
             }
+            FrameProfiler.Mark(ProfSlot.SpaceTimeFixed, ref pt);
 
             var fraction = accum / updateInterval;
 
             world.UpdateInterpolation((float)fraction);
             UpdateCamera(delta);
+            FrameProfiler.Mark(ProfSlot.SpaceTimeInterp, ref pt);
         }
 
         private LookAtCamera undockCamera = new()
@@ -1040,9 +1045,12 @@ namespace LibreLancer
                     session.Items.FirstOrDefault(x => x.Equipment is RepairKitEquipment)?.Count ?? 0;
             }
 
+            long pt = FrameProfiler.Begin();
             ui.Update(Game, delta);
             Game.TextInputEnabled = ui.KeyboardGrabbed;
+            FrameProfiler.Mark(ProfSlot.SpaceUIUpdate, ref pt);
             TimeDilatedUpdate(delta);
+            FrameProfiler.Mark(ProfSlot.SpaceTimeUpdate, ref pt);
             UpdateBestPathRoute(delta);
             UpdateUserWaypointRoute();
             sysrender.Camera = GetCurrentCamera();
@@ -1102,6 +1110,7 @@ namespace LibreLancer
                 canTractorAny = false;
                 canTractorAll = false;
             }
+            FrameProfiler.Mark(ProfSlot.SpaceOtherUpdate, ref pt);
             // query scanner
         }
 
@@ -2124,8 +2133,10 @@ namespace LibreLancer
                 UpdateObjectiveObjects();
             }
 
+            long pt = FrameProfiler.Begin();
             UpdateWaypointRenderStyle();
             world.RenderUpdate(delta);
+            FrameProfiler.Mark(ProfSlot.WorldRenderUpdate, ref pt);
             sysrender.DebugRenderer.StartFrame(Game.RenderContext);
 
             sysrender.Draw(Game.RenderContext.CurrentViewport.Width, Game.RenderContext.CurrentViewport.Height);
@@ -2144,6 +2155,7 @@ namespace LibreLancer
             }
 
             sysrender.DebugRenderer.Render();
+            FrameProfiler.Mark(ProfSlot.SpaceSysDraw, ref pt);
 
             if (GetCrosshair(out var crosshairScreen, out _))
             {
@@ -2188,6 +2200,7 @@ namespace LibreLancer
             }
 
             DoFade(delta);
+            FrameProfiler.Mark(ProfSlot.SpaceUI, ref pt);
         }
 
         public override void Exiting()

@@ -213,42 +213,42 @@ internal static unsafe class Al
         int v;
         Native.alGetSourcei(sid, param, &v);
         value = v;
-        CheckErrors();
+        CheckErrors($"alGetSourcei sid={sid} param=0x{param:X4}");
     }
 
     public static void alSourceStopv(int n, ref uint sids)
     {
         fixed(uint* s =  &sids)
             Native.alSourceStopv(n, s);
-        CheckErrors();
+        CheckErrors($"alSourceStopv sid={sids}");
     }
 
     public static void alSourcePausev(int n, ref uint sids)
     {
         fixed(uint* s =  &sids)
-            Native.alSourceStopv(n, s);
-        CheckErrors();
+            Native.alSourcePausev(n, s);
+        CheckErrors($"alSourcePausev sid={sids}");
     }
 
     public static void alSourceUnqueueBuffers(uint sid, int n, ref uint bids)
     {
         fixed(uint* b =  &bids)
             Native.alSourceUnqueueBuffers(sid, n, b);
-        CheckErrors();
+        CheckErrors($"alSourceUnqueueBuffers sid={sid} n={n} bid={bids}");
     }
 
     public static void alSourceQueueBuffers(uint sid, int r, ref uint bids)
     {
         fixed(uint* b = &bids)
             Native.alSourceQueueBuffers(sid, r, b);
-        CheckErrors();
+        CheckErrors($"alSourceQueueBuffers sid={sid} bid={bids}");
     }
 
     public static void alDeleteBuffers(int i, ref uint buffers)
     {
         fixed(uint* b = &buffers)
             Native.alDeleteBuffers(i, b);
-        CheckErrors();
+        CheckErrors($"alDeleteBuffers bid={buffers}");
     }
 
     public static void alDopplerFactor(float factor)
