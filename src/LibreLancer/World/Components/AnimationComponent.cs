@@ -272,9 +272,9 @@ namespace LibreLancer.World.Components
 
         public override void Update(double time, GameWorld world)
         {
-            if ((GameObject?)Parent != null && Parent.RenderComponent is CharacterRenderer characterRenderer)
+            if (Parent?.RenderComponent is CharacterRenderer characterRenderer)
             {
-                characterRenderer.Skeleton.UpdateScripts(time);
+                characterRenderer.Skeleton.UpdateScripts(time, Parent.Transform);
                 return;
             }
 

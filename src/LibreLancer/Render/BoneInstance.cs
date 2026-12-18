@@ -17,6 +17,8 @@ namespace LibreLancer.Render
         public Vector3 Origin = Vector3.Zero;
         public Quaternion Rotation = Quaternion.Identity;
         public Vector3 Translation = Vector3.Zero;
+        /// <summary>Extra local rotation applied by THN IK after the animation pose. Reset every frame.</summary>
+        public Quaternion IKRotation = Quaternion.Identity;
         public List<BoneInstance> Children = [];
         public Transform3D LocalTransform;
         public BoundingBox BoundingBox;
@@ -37,6 +39,7 @@ namespace LibreLancer.Render
         public void Update(Transform3D parentMatrix)
         {
             var r = Quaternion.Concatenate(OriginalRotation, Rotation);
+            r = Quaternion.Concatenate(r, IKRotation);
             LocalTransform = new Transform3D(Origin + Translation, r) * parentMatrix;
             BoneMatrix = (InvBindPose * LocalTransform).Matrix();
             foreach (var b in Children)

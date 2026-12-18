@@ -387,6 +387,235 @@ namespace LibreLancer.Render
             return null;
         }
 
+        /// <summary>THN START_IK request. Target is resolved lazily each frame in world space.</summary>
+        public sealed class IKRequest
+        {
+            public string EndEffector = string.Empty;
+            public int CountToRoot = 1;
+            public Vector3 FrontAxis = Vector3.UnitZ;
+            public Vector3 UpAxis = Vector3.UnitY;
+            public float Weight = 1f;
+            public Func<Vector3?>? GetTargetWorld;
+        }
+
+        private enum IKLayer
+        {
+            Body = 0,
+            LeftHand = 1,
+            RightHand = 2,
+            Head = 3
+        }
+
+        private readonly List<IKRequest> ikRequests = [];
+        private bool ikAppliedLastFrame;
+        public Transform3D WorldTransform = Transform3D.Identity;
+
+        public void AddIK(IKRequest request) => ikRequests.Add(request);
+        public void RemoveIK(IKRequest request) => ikRequests.Remove(request);
+        public bool HasBone(string name) => FindIKBone(name, out _, out _);
+
+        public bool TryGetBoneWorld(string name, Transform3D world, out Transform3D result)
+        {
+            if (BodySkinning.Bones.TryGetValue(name, out var b))
+            {
+                result = b.LocalTransform * world;
+                return true;
+            }
+            if (HeadSkinning != null && HeadSkinning.Bones.TryGetValue(name, out b))
+            {
+                result = b.LocalTransform * (HeadConnection?.Transform ?? Transform3D.Identity) * world;
+                return true;
+            }
+            if (LeftHandSkinning != null && LeftHandSkinning.Bones.TryGetValue(name, out b))
+            {
+                result = b.LocalTransform * (LeftHandConnection?.Transform ?? Transform3D.Identity) * world;
+                return true;
+            }
+            if (RightHandSkinning != null && RightHandSkinning.Bones.TryGetValue(name, out b))
+            {
+                result = b.LocalTransform * (RightHandConnection?.Transform ?? Transform3D.Identity) * world;
+                return true;
+            }
+            result = default;
+            return false;
+        }
+
+        private bool FindIKBone(string name, out BoneInstance bone, out IKLayer layer)
+        {
+            if (BodySkinning.Bones.TryGetValue(name, out var b))
+            {
+                bone = b;
+                layer = IKLayer.Body;
+                return true;
+            }
+            if (HeadSkinning != null && HeadSkinning.Bones.TryGetValue(name, out b))
+            {
+                bone = b;
+                layer = IKLayer.Head;
+                return true;
+            }
+            if (LeftHandSkinning != null && LeftHandSkinning.Bones.TryGetValue(name, out b))
+            {
+                bone = b;
+                layer = IKLayer.LeftHand;
+                return true;
+            }
+            if (RightHandSkinning != null && RightHandSkinning.Bones.TryGetValue(name, out b))
+            {
+                bone = b;
+                layer = IKLayer.RightHand;
+                return true;
+            }
+            bone = null!;
+            layer = IKLayer.Body;
+            return false;
+        }
+
+        private Transform3D GetIKLayerBase(IKLayer layer) => layer switch
+        {
+            IKLayer.Head => (HeadConnection?.Transform ?? Transform3D.Identity) * WorldTransform,
+            IKLayer.LeftHand => (LeftHandConnection?.Transform ?? Transform3D.Identity) * WorldTransform,
+            IKLayer.RightHand => (RightHandConnection?.Transform ?? Transform3D.Identity) * WorldTransform,
+            _ => WorldTransform
+        };
+
+        private static int BoneDepth(BoneInstance bone)
+        {
+            var depth = 0;
+            while (bone.Parent != null)
+            {
+                depth++;
+                bone = bone.Parent;
+            }
+            return depth;
+        }
+
+        private void ResetIKRotations()
+        {
+            foreach (var b in BodySkinning.Bones.Values) b.IKRotation = Quaternion.Identity;
+            if (HeadSkinning != null)
+                foreach (var b in HeadSkinning.Bones.Values) b.IKRotation = Quaternion.Identity;
+            if (LeftHandSkinning != null)
+                foreach (var b in LeftHandSkinning.Bones.Values) b.IKRotation = Quaternion.Identity;
+            if (RightHandSkinning != null)
+                foreach (var b in RightHandSkinning.Bones.Values) b.IKRotation = Quaternion.Identity;
+        }
+
+        private void UpdateBoneTransforms()
+        {
+            BodySkinning.UpdateBones();
+            HeadSkinning?.UpdateBones();
+            LeftHandSkinning?.UpdateBones();
+            RightHandSkinning?.UpdateBones();
+            HeadConnection?.Update();
+            LeftHandConnection?.Update();
+            RightHandConnection?.Update();
+        }
+
+        private void ApplyIKRequests()
+        {
+            if (ikRequests.Count == 0)
+            {
+                ikAppliedLastFrame = false;
+                return;
+            }
+
+            var active = new List<(IKRequest Req, BoneInstance End, IKLayer Layer)>();
+            foreach (var r in ikRequests)
+            {
+                if (r.Weight <= 0.0001f || r.GetTargetWorld == null) continue;
+                if (!FindIKBone(r.EndEffector, out var eb, out var layer)) continue;
+                active.Add((r, eb, layer));
+            }
+
+            // Rotate parent bones before children (e.g. LUpArm before LLowArm), body before head.
+            active.Sort((a, b) =>
+            {
+                var c = ((int)a.Layer).CompareTo((int)b.Layer);
+                if (c != 0) return c;
+                return BoneDepth(a.End).CompareTo(BoneDepth(b.End));
+            });
+
+            foreach (var item in active)
+                SolveIK(item.Req, item.End, item.Layer);
+
+            ikAppliedLastFrame = active.Count > 0;
+        }
+
+        private void SolveIK(IKRequest req, BoneInstance endBone, IKLayer layer)
+        {
+            if (req.GetTargetWorld == null) return;
+            var targetOpt = req.GetTargetWorld();
+            if (targetOpt == null) return;
+            var targetPos = targetOpt.Value;
+            var frontLocal = req.FrontAxis;
+            if (frontLocal.LengthSquared() < 0.5f) frontLocal = Vector3.UnitZ;
+            frontLocal = Vector3.Normalize(frontLocal);
+
+            var chain = new List<BoneInstance>(4);
+            var cur = endBone;
+            var maxBones = Math.Clamp(req.CountToRoot, 1, 4);
+            while (cur != null && chain.Count < maxBones)
+            {
+                chain.Add(cur);
+                cur = cur.Parent;
+            }
+            chain.Reverse();
+
+            for (var i = 0; i < chain.Count; i++)
+            {
+                var baseT = GetIKLayerBase(layer);
+                var endWorld = endBone.LocalTransform * baseT;
+                var toTarget = targetPos - endWorld.Position;
+                var distSq = toTarget.LengthSquared();
+                if (distSq < 1e-8f) continue;
+                var desired = toTarget / MathF.Sqrt(distSq);
+                var dirCur = Vector3.Transform(frontLocal, endWorld.Orientation);
+                if (dirCur.LengthSquared() < 1e-6f) continue;
+                dirCur = Vector3.Normalize(dirCur);
+
+                var dot = Math.Clamp(Vector3.Dot(dirCur, desired), -1f, 1f);
+                var alpha = Math.Clamp(req.Weight / (chain.Count - i), 0f, 1f);
+                if (alpha <= 0f) continue;
+
+                var axis = Vector3.Cross(dirCur, desired);
+                var sin = axis.Length();
+                float angle;
+                if (sin > 1e-5f)
+                {
+                    axis /= sin;
+                    angle = MathF.Atan2(sin, dot);
+                }
+                else if (dot < 0f)
+                {
+                    var upWorld = Vector3.Transform(req.UpAxis, endWorld.Orientation);
+                    axis = Vector3.Cross(dirCur, upWorld);
+                    if (axis.LengthSquared() < 1e-5f) axis = Vector3.Cross(dirCur, Vector3.UnitY);
+                    if (axis.LengthSquared() < 1e-5f) axis = Vector3.Cross(dirCur, Vector3.UnitX);
+                    if (axis.LengthSquared() < 1e-5f) continue;
+                    axis = Vector3.Normalize(axis);
+                    angle = MathF.PI;
+                }
+                else
+                {
+                    continue;
+                }
+
+                var bone = chain[i];
+                var qDelta = Quaternion.CreateFromAxisAngle(axis, angle * alpha);
+                var qBoneWorld = Quaternion.Concatenate(bone.LocalTransform.Orientation, baseT.Orientation);
+                var qParentWorld = bone.Parent != null
+                    ? Quaternion.Concatenate(bone.Parent.LocalTransform.Orientation, baseT.Orientation)
+                    : baseT.Orientation;
+                var qWorldNew = Quaternion.Concatenate(qBoneWorld, qDelta);
+                var qLocalDesired = Quaternion.Concatenate(qWorldNew, Quaternion.Inverse(qParentWorld));
+                var qBaseLocal = Quaternion.Concatenate(bone.OriginalRotation, bone.Rotation);
+                var qIK = Quaternion.Concatenate(Quaternion.Inverse(qBaseLocal), qLocalDesired);
+                bone.IKRotation = Quaternion.Normalize(qIK);
+                UpdateBoneTransforms();
+            }
+        }
+
         public bool GetAccessoryTransform(RigidModel model, string hpAccessory, string hpSkel, Matrix4x4 world,
             out Matrix4x4 result)
         {
@@ -544,76 +773,90 @@ namespace LibreLancer.Render
         }
 
 
-        public void UpdateScripts(double delta)
+        public void UpdateScripts(double delta) => UpdateScripts(delta, WorldTransform);
+
+        public void UpdateScripts(double delta, Transform3D worldTransform)
         {
+            WorldTransform = worldTransform;
             _rootMotionInstance = null;
             _rootMotionWeight = 0f;
 
-            if (RunningScripts.Count == 0)
+            var hasIK = ikRequests.Count > 0;
+            var resetIK = hasIK || ikAppliedLastFrame;
+            if (RunningScripts.Count == 0 && !hasIK && !ikAppliedLastFrame)
             {
                 _hasStarted = false;
                 UpdateBounds();
                 return;
             }
 
-            var basePose = new Dictionary<BoneInstance, BonePose>();
-            var blendData = new Dictionary<BoneInstance, BoneBlendData>();
-            var toRemove = new List<ScriptInstance>();
+            if (resetIK)
+                ResetIKRotations();
 
-            foreach (var sc in RunningScripts)
+            if (RunningScripts.Count > 0)
             {
-                for (var i = 0; i < sc.Joints.Count; i++)
+                var basePose = new Dictionary<BoneInstance, BonePose>();
+                var blendData = new Dictionary<BoneInstance, BoneBlendData>();
+                var toRemove = new List<ScriptInstance>();
+
+                foreach (var sc in RunningScripts)
                 {
-                    var bone = sc.Joints[i].Bone;
-                    if (!basePose.ContainsKey(bone))
+                    for (var i = 0; i < sc.Joints.Count; i++)
                     {
-                        basePose[bone] = new BonePose(bone.Rotation, bone.Translation);
+                        var bone = sc.Joints[i].Bone;
+                        if (!basePose.ContainsKey(bone))
+                        {
+                            basePose[bone] = new BonePose(bone.Rotation, bone.Translation);
+                        }
                     }
                 }
-            }
 
-            foreach (var sc in RunningScripts)
+                foreach (var sc in RunningScripts)
+                {
+                    if (!sc.RunScript(delta, blendData))
+                    {
+                        toRemove.Add(sc);
+                    }
+                }
+
+                foreach (var kvp in basePose)
+                {
+                    if (blendData.TryGetValue(kvp.Key, out var data))
+                    {
+                        var rotWeight = MathF.Min(1f, data.RotationWeight);
+                        var trWeight = MathF.Min(1f, data.TranslationWeight);
+
+                        var newRot = rotWeight > 0f
+                            ? Quaternion.Slerp(kvp.Value.Rotation, data.Rotation, rotWeight)
+                            : kvp.Value.Rotation;
+
+                        var newTr = trWeight > 0f
+                            ? Vector3.Lerp(kvp.Value.Translation, data.Translation, trWeight)
+                            : kvp.Value.Translation;
+
+                        kvp.Key.Rotation = newRot;
+                        kvp.Key.Translation = newTr;
+                    }
+                    else
+                    {
+                        kvp.Key.Rotation = kvp.Value.Rotation;
+                        kvp.Key.Translation = kvp.Value.Translation;
+                    }
+                }
+
+                UpdateBoneTransforms();
+                foreach (var sc in toRemove) RunningScripts.Remove(sc);
+            }
+            else if (resetIK)
             {
-                if (!sc.RunScript(delta, blendData))
-                {
-                    toRemove.Add(sc);
-                }
+                UpdateBoneTransforms();
             }
 
-            foreach (var kvp in basePose)
-            {
-                if (blendData.TryGetValue(kvp.Key, out var data))
-                {
-                    var rotWeight = MathF.Min(1f, data.RotationWeight);
-                    var trWeight = MathF.Min(1f, data.TranslationWeight);
+            if (hasIK)
+                ApplyIKRequests();
+            else
+                ikAppliedLastFrame = false;
 
-                    var newRot = rotWeight > 0f
-                        ? Quaternion.Slerp(kvp.Value.Rotation, data.Rotation, rotWeight)
-                        : kvp.Value.Rotation;
-
-                    var newTr = trWeight > 0f
-                        ? Vector3.Lerp(kvp.Value.Translation, data.Translation, trWeight)
-                        : kvp.Value.Translation;
-
-                    kvp.Key.Rotation = newRot;
-                    kvp.Key.Translation = newTr;
-                }
-                else
-                {
-                    kvp.Key.Rotation = kvp.Value.Rotation;
-                    kvp.Key.Translation = kvp.Value.Translation;
-                }
-            }
-
-            BodySkinning.UpdateBones();
-            HeadSkinning?.UpdateBones();
-            LeftHandSkinning?.UpdateBones();
-            RightHandSkinning?.UpdateBones();
-            HeadConnection?.Update();
-            LeftHandConnection?.Update();
-            RightHandConnection?.Update();
-
-            foreach (var sc in toRemove) RunningScripts.Remove(sc);
             UpdateBounds();
         }
 
